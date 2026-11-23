@@ -5,7 +5,12 @@
 // Delega en Supabase Auth (bcrypt + limitación de intentos incluidos).
 // En desarrollo sin Supabase: dev / dev (rol admin).
 // ─────────────────────────────────────────────────────────────────────────────
-import { authReady, devAuth, toUser, DEV_USERS, ROLES_EQUIPO } from "./_auth.js";
+import { authReady, devAuth, toUser, DEV_USERS, ROLES_EQUIPO, ipDe } from "./_auth.js";
+import { contarFallosLogin, registrarFalloLogin } from "./_store.js";
+
+// Máximo de intentos fallidos por IP o por email en la ventana de tiempo.
+const MAX_FALLOS = 5;
+const VENTANA_MIN = 15;
 
 const SUPA_URL = process.env.SUPABASE_URL;
 const SUPA_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -45,6 +50,13 @@ export default async function handler(req, res) {
       if (!email || !password) return res.status(400).json({ error: "Escribe tu usuario y contraseña." });
       grant = "password";
       payload = { email, password };
+
+      // Freno a la fuerza bruta: demasiados fallos recientes desde esta IP o
+      // contra este email → se bloquea un rato sin preguntar a Supabase.
+      const desde = new Date(Date.now() - VENTANA_MIN * 60000).toISOString();
+      if ((await contarFallosLogin(ipDe(req), email, desde)) >= MAX_FALLOS) {
+        return res.status(429).json({ error: `Demasiados intentos fallidos. Espera ${VENTANA_MIN} minutos y vuelve a probar.` });
+      }
     }
 
     // Si Supabase no contesta, es un problema pasajero: 503. El panel mantiene
@@ -68,6 +80,7 @@ export default async function handler(req, res) {
         console.error("[api/auth] Supabase respondió", supa.status);
         return res.status(503).json({ error: "El servicio de acceso no responde ahora mismo. Inténtalo de nuevo en unos segundos." });
       }
+      if (grant === "password") await registrarFalloLogin(ipDe(req), payload.email);
       const msg = grant === "password" ? "Usuario o contraseña incorrectos." : "La sesión ha caducado. Vuelve a iniciar sesión.";
       return res.status(401).json({ error: msg });
     }

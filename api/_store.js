@@ -74,7 +74,7 @@ export async function countNoShows(telefono, sinceISO) {
 export async function listRecientes(sinceISO) {
   if (usingSupabase) {
     return supa(
-      `${TABLE}?created_at=gte.${encodeURIComponent(sinceISO)}&select=telefono,ip,status,created_at&limit=300`
+      `${TABLE}?created_at=gte.${encodeURIComponent(sinceISO)}&select=telefono,ip,status,created_at&limit=1000`
     );
   }
   return [...mem.values()].filter((o) => o.created_at >= sinceISO);
@@ -334,4 +334,40 @@ export async function updateOrder(id, patch) {
   if (!o) return null;
   Object.assign(o, patch);
   return o;
+}
+
+// ── Intentos fallidos de login (freno a la fuerza bruta) ─────────────────────
+// Tabla login_intentos (SQL en supabase/schema.sql). Si la tabla aún no existe
+// estas funciones no fallan: devuelven 0 / no hacen nada, y el login sigue
+// funcionando como antes, solo que sin límite.
+const memIntentos = [];
+
+export async function contarFallosLogin(ip, email, sinceISO) {
+  if (usingSupabase) {
+    try {
+      // Dos consultas sencillas (por IP y por email) y nos quedamos con la mayor.
+      const desde = `created_at=gte.${encodeURIComponent(sinceISO)}&select=id&limit=20`;
+      const porIp = ip ? await supa(`login_intentos?ip=eq.${encodeURIComponent(ip)}&${desde}`) : [];
+      const porEmail = await supa(`login_intentos?email=eq.${encodeURIComponent(email)}&${desde}`);
+      return Math.max(porIp.length, porEmail.length);
+    } catch {
+      return 0;
+    }
+  }
+  const recientes = memIntentos.filter((f) => f.created_at >= sinceISO);
+  const porIp = ip ? recientes.filter((f) => f.ip === ip).length : 0;
+  const porEmail = recientes.filter((f) => f.email === email).length;
+  return Math.max(porIp, porEmail);
+}
+
+export async function registrarFalloLogin(ip, email) {
+  const fila = { ip, email, created_at: new Date().toISOString() };
+  if (usingSupabase) {
+    try {
+      await supa("login_intentos", { method: "POST", body: fila });
+    } catch { /* tabla sin crear: se ignora */ }
+    return;
+  }
+  memIntentos.push(fila);
+  if (memIntentos.length > 500) memIntentos.shift();
 }

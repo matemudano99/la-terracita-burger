@@ -2,5 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /cocina
 Disallow: /admin
+Disallow: /pago-simulado
+Disallow: /api/
 
 Sitemap: https://laterracitaburger.com/sitemap.xml

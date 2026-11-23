@@ -486,3 +486,27 @@ estado desde cualquier dispositivo, aunque cierre el navegador.
 - Para cumplir la retención, activa el trabajo programado comentado al final de
   `supabase/schema.sql` (requiere la extensión pg_cron) o borra a mano de vez
   en cuando desde el Table Editor de Supabase.
+
+## Seguridad
+
+- **Cabeceras** (`vercel.json`): CSP (solo scripts propios; iframes solo de
+  OpenStreetMap), HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y
+  `Permissions-Policy`. Si se añade un servicio externo nuevo (un script, un
+  iframe, una fuente), hay que permitir su dominio en la CSP o el navegador lo
+  bloqueará.
+- **Límite de pedidos**: además del límite de pedidos pagados (4 por teléfono /
+  6 por IP en 2 h), hay otro para pedidos sin pagar (5 por teléfono / 8 por IP),
+  para que un bot no pueda crear pedidos sin parar.
+- **Login del panel**: 5 intentos fallidos en 15 min desde una IP o contra un
+  email bloquean el acceso un rato. Necesita la tabla `login_intentos`
+  (SQL en `supabase/schema.sql`); sin ella el login funciona, pero sin límite.
+- **`SITE_URL`** (variable en Vercel): dominio fijo para las URLs de MONEI.
+- Respuestas del panel con `Cache-Control: no-store`.
+- Fuentes alojadas en `public/fonts/` (no se cargan de Google).
+
+## SEO
+
+- `src/App.jsx` → `seoDe()` decide, por ruta, la URL canónica, la descripción y
+  si la página se indexa (`ponerSeo()` en `src/site.js`). Paneles, pago de
+  prueba y direcciones inexistentes van con `noindex`.
+- `public/sitemap.xml`: actualizar `<lastmod>` al cambiar la carta.

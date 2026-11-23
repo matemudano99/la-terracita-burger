@@ -108,6 +108,18 @@ alter table public.ajustes enable row level security;
 insert into public.ajustes (local) values ('teatinos'), ('rincon')
   on conflict (local) do nothing;
 
+-- Intentos fallidos de login del panel (freno a la fuerza bruta en /api/auth).
+-- Con 5 fallos en 15 minutos desde una IP o contra un email, se bloquea un rato.
+-- Si no creas esta tabla el login funciona igual, pero sin ese límite.
+create table if not exists public.login_intentos (
+  id         bigserial primary key,
+  ip         text,
+  email      text,
+  created_at timestamptz not null default now()
+);
+create index if not exists login_intentos_created_idx on public.login_intentos (created_at);
+alter table public.login_intentos enable row level security;
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- CUENTA DE ADMINISTRADOR (hazlo una vez):
 -- 1. Supabase → Authentication → Users → "Add user" → email + contraseña
@@ -131,3 +143,6 @@ insert into public.ajustes (local) values ('teatinos'), ('rincon')
 -- select cron.schedule('limpiar-pedidos', '0 5 * * *',
 --   $$update public.pedidos set nombre = '—', telefono = '—', nota = null,
 --     ip = null, items = '[]'::jsonb where created_at < now() - interval '30 days'$$);
+-- (Opcional) Limpieza diaria de intentos de login antiguos:
+-- select cron.schedule('limpiar-login', '15 5 * * *',
+--   $$delete from public.login_intentos where created_at < now() - interval '1 day'$$);

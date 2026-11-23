@@ -12,9 +12,12 @@ import { randomUUID } from "node:crypto";
 import { priceLine, fmtEUR, itemName, fusionarCarta, promoDescuento, PEDIDO_MINIMO_CENTS } from "../src/menu.js";
 import { LOCALES, admitePedidosWeb, estadoLocal, estadoReparto, validarProgramado, dentroDeZona, cpValido } from "../src/locales.js";
 import { insertOrder, getOrder, listOrders, listRecientes, listHistorial, getAjustes, getCarta, getPrecios, preciosListos, getProductos, productosListos, pagosListos, tieneColumna, updateOrder, storeReady, usingSupabase } from "./_store.js";
-import { requireUser } from "./_auth.js";
+import { requireUser, ipDe } from "./_auth.js";
 import { pagosDisponibles, crearPago, reembolsar } from "./_monei.js";
 import { geocodificar, GeoNoDisponible, mismoMunicipio } from "./_geo.js";
+
+// Los id de pedido son UUID: cualquier otra cosa se rechaza sin consultar la BD.
+const esUUID = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ""));
 
 const ESTADOS = ["nuevo", "aceptado", "lista", "entregado", "rechazado", "no_recogido"];
 
@@ -37,7 +40,10 @@ const publicView = (o) => ({
 });
 
 // Origen público de la petición (para las URLs de retorno y webhook del pago).
+// En producción se usa SITE_URL (dominio fijo): así nadie puede cambiar las URLs
+// de retorno del pago falseando la cabecera Host.
 function origenDe(req) {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/+$/, "");
   const host = req.headers["x-forwarded-host"] || req.headers.host || "laterracitaburger.com";
   const proto = req.headers["x-forwarded-proto"] || (String(host).startsWith("localhost") ? "http" : "https");
   return `${proto}://${host}`;
@@ -126,13 +132,22 @@ async function crear(req, res) {
   // Antiabuso: límite de frecuencia por teléfono e IP en las últimas 2 horas.
   // Los pagos sin completar (pendiente_pago) no cuentan, para no penalizar
   // reintentos de pago. Con prepago no hay pedidos fantasma que bloquear.
-  const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || "";
+  const ip = ipDe(req);
   const recientes = await listRecientes(new Date(Date.now() - 2 * 3600 * 1000).toISOString());
   const reales = recientes.filter((o) => o.status !== "pendiente_pago");
   const delTelefono = reales.filter((o) => o.telefono === telefono);
   const deLaIp = ip ? reales.filter((o) => o.ip === ip) : [];
   if (delTelefono.length >= 4 || deLaIp.length >= 6) {
     return res.status(429).json({ error: "Has llegado al límite de pedidos online por ahora. Si necesitas algo más, llámanos por teléfono 🙏" });
+  }
+  // Pedidos SIN pagar: también tienen límite (más generoso, para permitir
+  // reintentos de pago). Sin él, un bot podría crear pedidos sin parar: llena
+  // la base de datos, crea pagos en MONEI y abusa del geocodificador.
+  const pendientes = recientes.filter((o) => o.status === "pendiente_pago");
+  const pendTelefono = pendientes.filter((o) => o.telefono === telefono).length;
+  const pendIp = ip ? pendientes.filter((o) => o.ip === ip).length : 0;
+  if (pendTelefono >= 5 || pendIp >= 8) {
+    return res.status(429).json({ error: "Demasiados intentos de pedido seguidos. Espera un rato o llámanos por teléfono 🙏" });
   }
 
   if (!Array.isArray(b.lineas) || b.lineas.length < 1 || b.lineas.length > 30) {
@@ -277,6 +292,7 @@ async function consultar(req, res) {
     if (user.rol === "empleado" && user.local && user.local !== q.local) {
       return res.status(403).json({ error: `Tu cuenta solo tiene acceso al local ${LOCALES[user.local]?.name || user.local}.` });
     }
+    res.setHeader("Cache-Control", "no-store");
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const rows = await listOrders(q.local, since);
     // Los pagos online sin completar no existen para la cocina.
@@ -291,12 +307,14 @@ async function consultar(req, res) {
     const desde = q.desde ? new Date(q.desde) : new Date(Date.now() - 7 * 24 * 3600 * 1000);
     if (isNaN(desde) || isNaN(hasta)) return res.status(400).json({ error: "Fechas no válidas" });
     if (q.local && !LOCALES[q.local]) return res.status(400).json({ error: "Local no válido" });
+    res.setHeader("Cache-Control", "no-store");
     const rows = await listHistorial({ desde: desde.toISOString(), hasta: hasta.toISOString(), local: q.local || null });
     return res.status(200).json({ orders: rows.filter((o) => o.status !== "pendiente_pago"), supabase: usingSupabase });
   }
 
   // Cliente — estado de su pedido (id UUID no adivinable + code)
   if (q.id && q.code) {
+    if (!esUUID(q.id)) return res.status(404).json({ error: "Pedido no encontrado" });
     const o = await getOrder(String(q.id));
     if (!o || o.code !== String(q.code)) return res.status(404).json({ error: "Pedido no encontrado" });
     return res.status(200).json(publicView(o));
@@ -308,7 +326,7 @@ async function actualizar(req, res) {
   const user = await requireUser(req, res);
   if (!user) return;
   const b = req.body || {};
-  if (!b.id) return res.status(400).json({ error: "Falta id" });
+  if (!esUUID(b.id)) return res.status(400).json({ error: "Falta id" });
 
   const existente = await getOrder(String(b.id));
   if (!existente) return res.status(404).json({ error: "Pedido no encontrado" });

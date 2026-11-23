@@ -1,3 +1,20 @@
+/* Fuentes propias (SIL Open Font License), subconjunto latino: incluye
+   acentos, ñ, ¿¡ y €. Space Grotesk es variable: un solo archivo para 300-700. */
+@font-face {
+  font-family: 'Anton';
+  src: url('/fonts/anton-latin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/space-grotesk-latin-variable.woff2') format('woff2');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {

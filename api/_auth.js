@@ -39,6 +39,12 @@ export function toUser(u) {
   };
 }
 
+// IP real del cliente. En Vercel, x-forwarded-for la pone la propia plataforma
+// (el primer valor es el cliente); en local se usa la del socket.
+export function ipDe(req) {
+  return String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || "";
+}
+
 // Devuelve el usuario autenticado o null. Solo roles del equipo.
 export async function getUser(req) {
   const auth = String(req.headers.authorization || "");
@@ -74,6 +80,8 @@ export async function requireUser(req, res, roles = ["admin", "empleado"]) {
     res.status(403).json({ error: "No tienes permisos para esto." });
     return null;
   }
+  // Datos privados del panel: que ningún navegador ni proxy los guarde en caché.
+  res.setHeader("Cache-Control", "no-store");
   return user;
 }
 
