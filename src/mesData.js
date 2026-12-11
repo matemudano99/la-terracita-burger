@@ -11,27 +11,25 @@
 // así que la web nunca se rompe si un mes no los traduces.
 // ─────────────────────────────────────────────────────────────────────────────
 export const BURGER_DEL_MES = {
-  mes: "Noviembre",
-  name: "La Piscina",
+  mes: "Diciembre",
+  name: "La Marismeña",
   tag: "Por tiempo limitado",
   tagEn: "Limited time",
-  hook: "Una combinación que viene pisando fuerte 🧀🥓",
-  hookEn: "A combo that's coming in strong 🧀🥓",
+  hook: "Angus, pulled pork y cheddar: la Marismeña llega para quedarse 🐷🧀",
+  hookEn: "Angus, pulled pork and cheddar: the Marismeña is here to stay 🐷🧀",
   ingredients: [
-    { icon: "🧀", text: "Piscina de cheddar" },
-    { icon: "🥩", text: "Doble smash de ternera Angus" },
-    { icon: "🥓", text: "Bacon en cubos" },
-    { icon: "🔥", text: "Salsa BBQ" },
-    { icon: "🧅", text: "Cebolla crispy" },
-    { icon: "🧀", text: "Y más cheddar" },
+    { icon: "🥩", text: "200 g de ternera Angus Dry Age" },
+    { icon: "🐷", text: "Pulled pork" },
+    { icon: "🧀", text: "Cheddar" },
+    { icon: "🤫", text: "Nuestra salsa secreta" },
+    { icon: "🧅", text: "Cebolla caramelizada al vino tinto" },
   ],
   ingredientsEn: [
-    { icon: "🧀", text: "A pool of cheddar" },
-    { icon: "🥩", text: "Double Angus smash patty" },
-    { icon: "🥓", text: "Diced bacon" },
-    { icon: "🔥", text: "BBQ sauce" },
-    { icon: "🧅", text: "Crispy onion" },
-    { icon: "🧀", text: "And more cheddar" },
+    { icon: "🥩", text: "200 g Dry Aged Angus beef" },
+    { icon: "🐷", text: "Pulled pork" },
+    { icon: "🧀", text: "Cheddar" },
+    { icon: "🤫", text: "Our secret sauce" },
+    { icon: "🧅", text: "Red wine caramelised onion" },
   ],
   closing: "Disponible por tiempo limitado en nuestros dos locales: Rincón y Teatinos. ¿Te la vas a perder esta vez? 😏",
   closingEn: "Available for a limited time at both our restaurants: Rincón and Teatinos. Are you missing it this time? 😏",
@@ -39,7 +37,7 @@ export const BURGER_DEL_MES = {
   // Precios en céntimos para poder pedirla online (aparece como "Burger
   // Especial" en /pedir). Ejemplo: { Simple: 1290, Doble: 1490 } o { u: 1490 }
   // para precio único. Déjalo en null y mostrará "Consulta" sin botón de pedir.
-  precioCents: { u: 1390 },
-  img: "/fotos/mes-la-piscina-1.webp",
-  img2: "/fotos/mes-la-piscina-2.webp",
+  precioCents: { u: 1590 },
+  img: "/fotos/mes-la-marismena-1.webp",
+  img2: "/fotos/mes-la-marismena-2.webp",
 };

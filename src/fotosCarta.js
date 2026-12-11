@@ -3,9 +3,9 @@
 // Para añadir una: assets-src/fotos/carta/<id>.jpg y npm run optimize:images.
 export const FOTOS_CARTA = {
   "burger-especial": {
-    "src": "/fotos/carta/burger-especial.webp?v=cde3fa5f",
+    "src": "/fotos/carta/burger-especial.webp?v=c0d3ecad",
     "w": 600,
-    "h": 500
+    "h": 501
   },
   "cheeseburger": {
     "src": "/fotos/carta/cheeseburger.webp?v=b618eed9",
