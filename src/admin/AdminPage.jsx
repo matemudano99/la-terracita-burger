@@ -405,7 +405,12 @@ function Historial({ orders }) {
                 {o.pago_estado === "pagado" && <span style={sx("font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:100px;border:1px solid rgb(120 220 130 / .5);color:rgb(120,220,130)")}>Pagado</span>}
                 {o.pago_estado === "reembolso_parcial" && <span title={`Devuelto ${fmtEUR(o.reembolsado_cents || 0)}`} style={sx("font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:100px;border:1px solid rgb(255 180 90 / .5);color:rgb(255,190,110)")}>Devuelto parcial</span>}
                 {o.pago_estado === "reembolsado" && <span style={sx("font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:100px;border:1px solid rgba(246,241,233,.3);color:rgba(246,241,233,.7)")}>Devuelto</span>}
-                <strong style={sx("font-family:'Anton',sans-serif;font-size:17px")}>{fmtEUR(o.total_cents)}</strong>
+                {/* Importe bruto (suma de productos, sin promo ni envío) en grande;
+                    debajo, lo cobrado si es distinto. */}
+                <span title="Importe bruto: suma de los productos, sin promo ni envío" style={sx("display:flex;flex-direction:column;align-items:flex-end;line-height:1.1")}>
+                  <strong style={sx("font-family:'Anton',sans-serif;font-size:17px")}>{fmtEUR(brutoDe(o))}</strong>
+                  {brutoDe(o) !== o.total_cents && <span style={sx("font-size:11px;color:rgba(246,241,233,.55)")}>cobrado {fmtEUR(o.total_cents)}</span>}
+                </span>
                 <span style={sx("color:rgba(246,241,233,.4)")}>{open ? "▲" : "▼"}</span>
               </button>
               {open && (
@@ -436,9 +441,12 @@ function Historial({ orders }) {
 // De dónde sale el total: cada producto con lo que costó, la promo web, el
 // envío y lo devuelto. Sin esto, "9,90 + 10,90 + 1,50" no daba los 17,35 € que
 // se cobraron y parecía un error (era el 50 % de la segunda hamburguesa).
+// Importe bruto de un pedido: la suma de sus productos, sin promo ni envío.
+const brutoDe = (o) => (o.items || []).reduce((s, it) => s + (it.lineCents || 0), 0);
+
 function Desglose({ o }) {
   const items = o.items || [];
-  const productos = items.reduce((s, it) => s + (it.lineCents || 0), 0);
+  const productos = brutoDe(o);
   const promo = o.promo_cents || 0;
   const envio = o.envio_cents || 0;
   const devuelto = devueltoDe(o);
