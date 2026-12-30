@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { fmtEUR, EXTRAS, PANES, UPGRADES, precioDe, fusionarCarta, enLocal, ID_EXTRA, ID_PAN, ID_UPGRADE } from "../menu";
+import { fmtEUR, devueltoDe, EXTRAS, PANES, UPGRADES, precioDe, fusionarCarta, enLocal, ID_EXTRA, ID_PAN, ID_UPGRADE } from "../menu";
 import { LOCALES, LOCALES_WEB } from "../locales";
 import LtbMark from "../LtbMark";
 import LoginBox from "../LoginBox";
@@ -57,11 +57,6 @@ function rangoFechas(id, fechas) {
   }
   return { desde: new Date(Date.now() - (DIAS_RANGO[id] || 7) * DIA), hasta: new Date() };
 }
-
-// Lo devuelto de un pedido. Si el reembolso fue total antes de que existiera la
-// columna acumuladora, `reembolsado_cents` viene a 0: manda el estado del pago.
-const devueltoDe = (o) =>
-  o.pago_estado === "reembolsado" ? Math.max(o.reembolsado_cents || 0, o.total_cents) : o.reembolsado_cents || 0;
 
 // Pedidos que pasaron por la pasarela (cobrados, aunque luego se devolvieran).
 const COBRADOS = ["pagado", "reembolsado", "reembolso_parcial"];

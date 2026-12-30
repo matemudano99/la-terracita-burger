@@ -36,6 +36,9 @@ Rincón de la Victoria**: Teatinos no tiene pedidos web (`pedidosWeb: false` en
   barra superior cierra y reabre el local al instante si hay cualquier problema
   (mientras está cerrado no entra ningún pedido, tampoco programado, y el
   cliente ve el motivo y el teléfono). Desde ahí también se salta a **Admin**.
+  Al abrir **Cerrados hoy** sale el **total del día**: pedidos entregados y lo
+  cobrado por ellos, ya sin devoluciones (la misma cuenta que «Ingresos netos» en
+  /admin). El día va de 5:00 a 5:00; los del día antes quedan en «Anteriores».
 - **`/admin`** — panel de administración (solo admin): resumen de ventas
   (ingresos, ticket medio, horas punta, top productos), historial con búsqueda
   y export a CSV, gestión de cuentas de empleados y pausa de pedidos por local.

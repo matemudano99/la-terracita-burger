@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MENU, fmtEUR } from "../menu";
+import { MENU, fmtEUR, devueltoDe } from "../menu";
 import { LOCALES, LOCALES_WEB, admitePedidosWeb } from "../locales";
 import LtbMark from "../LtbMark";
 import LoginBox from "../LoginBox";
@@ -67,6 +67,11 @@ const BotonBarra = ({ icono, children, clase = "", ...resto }) => (
 
 // Hora legible de un instante ISO (Madrid).
 const horaMadrid = (iso) => new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" });
+
+// Día de trabajo de un instante, de 5:00 a 5:00 (Madrid): así el total no se pone
+// a cero a medianoche, con los últimos repartos todavía en la calle.
+const diaDe = (fecha) =>
+  new Date(new Date(fecha).getTime() - 5 * 3600000).toLocaleDateString("es-ES", { timeZone: "Europe/Madrid" });
 
 export default function CocinaPage() {
   const [sesion, setSesion] = useState(getSesion);
@@ -415,6 +420,10 @@ export default function CocinaPage() {
   const listas = orders.filter((o) => o.status === "lista").sort(porHora("created_at"));
   const reparteAlgo = Boolean(L?.delivery?.activo) || listas.some(esDomicilio);
   const cerrados = orders.filter((o) => ["entregado", "rechazado", "no_recogido"].includes(o.status));
+  // Llegan los de las últimas 24 h: los de ayer van aparte para no sumar en hoy.
+  const esDeHoy = (o) => diaDe(o.programado_para || o.created_at) === diaDe(ahora);
+  const cerradosHoy = cerrados.filter(esDeHoy);
+  const anteriores = cerrados.filter((o) => !esDeHoy(o));
 
   // Filtros de la barra. "Todos" enseña lo activo por orden de urgencia:
   // nuevos → en cocina → listas → programados.
@@ -579,16 +588,17 @@ export default function CocinaPage() {
             </div>
           )}
 
-          {cerrados.length > 0 && (
-            <details className="coc-cerrados">
-              <summary>Cerrados hoy ({cerrados.length})</summary>
+          {[["Cerrados hoy", cerradosHoy], ["Anteriores", anteriores]].map(([titulo, lista]) => lista.length > 0 && (
+            <details key={titulo} className="coc-cerrados">
+              <summary>{titulo} ({lista.length})</summary>
+              {lista === cerradosHoy && <TotalDia pedidos={lista} />}
               <div className="coc-tickets">
-                {cerrados.map((o) => (
+                {lista.map((o) => (
                   <Ticket key={o.id} o={o} estado="cerrado" ahora={ahora} onPrint={() => imprimirTicket(o, L.name)} onReembolsar={abrirDevolucion} />
                 ))}
               </div>
             </details>
-          )}
+          ))}
         </main>
       )}
 
@@ -627,6 +637,34 @@ function cuentaAtras(readyIso, ahora) {
   if (min > 0) return { texto: `faltan ${min}′`, tarde: false };
   if (min === 0) return { texto: "¡ya!", tarde: false };
   return { texto: `+${-min}′ tarde`, tarde: true };
+}
+
+// Total del día: lo entregado y lo cobrado por ello, ya sin devoluciones (la
+// misma cuenta que «Ingresos netos» en /admin).
+function TotalDia({ pedidos }) {
+  const entregados = pedidos.filter((o) => o.status === "entregado");
+  const devuelto = entregados.reduce((s, o) => s + devueltoDe(o), 0);
+  const total = entregados.reduce((s, o) => s + o.total_cents, 0) - devuelto;
+  const rechazados = pedidos.filter((o) => o.status === "rechazado").length;
+  const sinRecoger = pedidos.filter((o) => o.status === "no_recogido").length;
+  const aparte = [
+    rechazados > 0 && `${rechazados} rechazado${rechazados === 1 ? "" : "s"}`,
+    sinRecoger > 0 && `${sinRecoger} sin recoger`,
+  ].filter(Boolean).join(" · ");
+  return (
+    <dl className="coc-total">
+      <div>
+        <dt>Pedidos entregados</dt>
+        <dd>{entregados.length}</dd>
+        {aparte && <dd>aparte, {aparte}</dd>}
+      </div>
+      <div>
+        <dt>Total del día</dt>
+        <dd>{fmtEUR(total)}</dd>
+        {devuelto > 0 && <dd>ya descontados {fmtEUR(devuelto)} devueltos</dd>}
+      </div>
+    </dl>
+  );
 }
 
 // Filtro de la barra superior, con su contador.

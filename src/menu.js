@@ -358,6 +358,11 @@ export function notaPatatas(localId, precios, idioma = "es") {
 export const fmtEUR = (cents) =>
   (cents / 100).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 
+// Lo devuelto de un pedido. Si el reembolso fue total antes de que existiera la
+// columna acumuladora, `reembolsado_cents` viene a 0: manda el estado del pago.
+export const devueltoDe = (o) =>
+  o.pago_estado === "reembolsado" ? Math.max(o.reembolsado_cents || 0, o.total_cents) : o.reembolsado_cents || 0;
+
 // Pedido mínimo online para recogida (permite la Cheeseburger simple, 9,90 €).
 export const PEDIDO_MINIMO_CENTS = 900;
 
