@@ -4,7 +4,7 @@ import { LOCALES, LOCALES_WEB } from "../locales";
 import LtbMark from "../LtbMark";
 import LoginBox from "../LoginBox";
 import { getSesion, logout, authFetch } from "../authClient";
-import Icono from "./Iconos";
+import Icono from "../Iconos";
 import "./admin.css";
 
 // ─────────────────────────────────────────────────────────────────────────────

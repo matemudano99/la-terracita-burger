@@ -12,26 +12,30 @@ Rincón de la Victoria**: Teatinos no tiene pedidos web (`pedidosWeb: false` en
   pedido, se acepta con un tiempo de preparación, se marca lista/entregada y se
   imprime el ticket. El flujo de un pedido a domicilio se lee **recibido →
   en cocina → en reparto → entregado**: donde uno de recogida dice «Lista para
-  recoger», el de domicilio dice «Sale a reparto», y la tarjeta pasa a «🛵 EN
-  REPARTO». El estado guardado es el mismo (`lista`): solo cambia el nombre
+  recoger», el de domicilio dice «Sale a reparto», y la tarjeta pasa a «En
+  reparto». El estado guardado es el mismo (`lista`): solo cambia el nombre
   según el tipo de entrega, también en /admin y en la pantalla del cliente.
   Pensado para **tablet en horizontal**: cada pedido es un ticket con una
   cabecera de color por estado (rojo nuevo, ámbar en cocina, verde lista,
   violeta programado) y su cronómetro — en cocina, cuánto falta para la hora
   de listo, y la cabecera se pone roja con «+X′ tarde» si se pasa. Los tickets
-  van en filas por orden de urgencia y la acción principal siempre abajo. La
-  barra superior filtra por estado con su contador; los **⏰ Programados** son
+  van en filas por orden de urgencia y la acción principal siempre abajo. Dentro
+  manda la comida: cantidad y producto en grande, cada extra en su línea, las
+  notas en un recuadro ámbar y el pan sin gluten en una etiqueta llena (es una
+  alergia). Debajo, la dirección, el pago y el cliente. Los estilos están en
+  `src/cocina/cocina.css`. La
+  barra superior filtra por estado con su contador; los **Programados** son
   los pedidos con hora futura
   (pasan solos a Nuevos con alarma cuando faltan ≤30 min). Al tocar un botón el
   ticket cambia **al instante**, sin esperar al servidor; si el servidor lo
   rechaza, vuelve a su estado y sale un aviso que no se borra solo. La alarma
-  viene **activada por defecto** (el 🔔 la silencia y se recuerda); como Chrome
+  viene **activada por defecto** (el botón **Alarma** la silencia y se recuerda); como Chrome
   no deja sonar nada hasta el primer toque, si la tablet recarga sola aparece
   una franja «Toca aquí para activar el sonido». El cliente ve el
   estado en su móvil en tiempo real. El botón **● Abierto / ⏸ Cerrado** de la
   barra superior cierra y reabre el local al instante si hay cualquier problema
   (mientras está cerrado no entra ningún pedido, tampoco programado, y el
-  cliente ve el motivo y el teléfono). Desde ahí también se salta a **🛠 Admin**.
+  cliente ve el motivo y el teléfono). Desde ahí también se salta a **Admin**.
 - **`/admin`** — panel de administración (solo admin): resumen de ventas
   (ingresos, ticket medio, horas punta, top productos), historial con búsqueda
   y export a CSV, gestión de cuentas de empleados y pausa de pedidos por local.
@@ -422,7 +426,7 @@ botón «⭐ Déjanos 5 estrellas» con el enlace del local (`reviewUrl` en
 
 ## Gestión de la carta desde cocina
 
-En /cocina, botón **🍔 Carta**: cada local puede marcar productos como
+En /cocina, botón **Carta**: cada local puede marcar productos como
 **agotados** — en la web quedan tachados con la etiqueta "Agotado hoy" y no
 se pueden pedir. El servidor lo revalida: un pedido con un producto agotado
 se rechaza aunque el cliente lo tuviera en el carrito. El panel de pedidos
