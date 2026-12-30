@@ -293,7 +293,9 @@ async function consultar(req, res) {
       return res.status(403).json({ error: `Tu cuenta solo tiene acceso al local ${LOCALES[user.local]?.name || user.local}.` });
     }
     res.setHeader("Cache-Control", "no-store");
-    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    // 48 h: la web deja programar para mañana y ese pedido tiene que seguir en el
+    // panel hasta que se cocine. También cubre entero el total de ayer.
+    const since = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
     const rows = await listOrders(q.local, since);
     // Los pagos online sin completar no existen para la cocina.
     return res.status(200).json({ orders: rows.filter((o) => o.status !== "pendiente_pago"), supabase: usingSupabase });

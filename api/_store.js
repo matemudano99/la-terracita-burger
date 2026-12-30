@@ -80,12 +80,12 @@ export async function listRecientes(sinceISO) {
   return [...mem.values()].filter((o) => o.created_at >= sinceISO);
 }
 
-// Con el límite corto, un día de mucho trabajo perdería pedidos y el total del
-// día de la cocina saldría de menos.
+// Con un límite corto, dos días de mucho trabajo perderían pedidos y los totales
+// del día de la cocina saldrían de menos.
 export async function listOrders(local, sinceISO) {
   if (usingSupabase) {
     return supa(
-      `${TABLE}?local=eq.${encodeURIComponent(local)}&created_at=gte.${encodeURIComponent(sinceISO)}&order=created_at.desc&limit=300`
+      `${TABLE}?local=eq.${encodeURIComponent(local)}&created_at=gte.${encodeURIComponent(sinceISO)}&order=created_at.desc&limit=500`
     );
   }
   return [...mem.values()]

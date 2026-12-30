@@ -420,10 +420,10 @@ export default function CocinaPage() {
   const listas = orders.filter((o) => o.status === "lista").sort(porHora("created_at"));
   const reparteAlgo = Boolean(L?.delivery?.activo) || listas.some(esDomicilio);
   const cerrados = orders.filter((o) => ["entregado", "rechazado", "no_recogido"].includes(o.status));
-  // Llegan los de las últimas 24 h: los de ayer van aparte para no sumar en hoy.
-  const esDeHoy = (o) => diaDe(o.programado_para || o.created_at) === diaDe(ahora);
-  const cerradosHoy = cerrados.filter(esDeHoy);
-  const anteriores = cerrados.filter((o) => !esDeHoy(o));
+  // Cada pedido cuenta el día en que se hizo, igual que en /admin. Uno de anoche
+  // que se cierra hoy va con los de ayer.
+  const cerradosHoy = cerrados.filter((o) => diaDe(o.created_at) === diaDe(ahora));
+  const cerradosAyer = cerrados.filter((o) => diaDe(o.created_at) === diaDe(ahora - 24 * 3600000));
 
   // Filtros de la barra. "Todos" enseña lo activo por orden de urgencia:
   // nuevos → en cocina → listas → programados.
@@ -478,6 +478,14 @@ export default function CocinaPage() {
     }
     return null;
   };
+
+  const ticketsCerrados = (lista) => (
+    <div className="coc-tickets">
+      {lista.map((o) => (
+        <Ticket key={o.id} o={o} estado="cerrado" ahora={ahora} onPrint={() => imprimirTicket(o, L.name)} onReembolsar={abrirDevolucion} />
+      ))}
+    </div>
+  );
 
   return (
     <div className="coc" style={{ "--local": L.rgb }}>
@@ -588,17 +596,23 @@ export default function CocinaPage() {
             </div>
           )}
 
-          {[["Cerrados hoy", cerradosHoy], ["Anteriores", anteriores]].map(([titulo, lista]) => lista.length > 0 && (
-            <details key={titulo} className="coc-cerrados">
-              <summary>{titulo} ({lista.length})</summary>
-              {lista === cerradosHoy && <TotalDia pedidos={lista} />}
-              <div className="coc-tickets">
-                {lista.map((o) => (
-                  <Ticket key={o.id} o={o} estado="cerrado" ahora={ahora} onPrint={() => imprimirTicket(o, L.name)} onReembolsar={abrirDevolucion} />
-                ))}
-              </div>
-            </details>
-          ))}
+          {/* Sin haber cargado nunca los pedidos no se puede decir que el total es 0 */}
+          {(!error || orders.length > 0) && (
+            <section className="coc-cerrados">
+              <TotalDia titulo="Total del día" pedidos={cerradosHoy} />
+              <details>
+                <summary>Cerrados hoy ({cerradosHoy.length})</summary>
+                {ticketsCerrados(cerradosHoy)}
+              </details>
+              {cerradosAyer.length > 0 && (
+                <details>
+                  <summary>Cerrados ayer ({cerradosAyer.length}) · {fmtEUR(sumaDe(cerradosAyer).total)}</summary>
+                  <TotalDia titulo="Total de ayer" pedidos={cerradosAyer} />
+                  {ticketsCerrados(cerradosAyer)}
+                </details>
+              )}
+            </section>
+          )}
         </main>
       )}
 
@@ -639,12 +653,17 @@ function cuentaAtras(readyIso, ahora) {
   return { texto: `+${-min}′ tarde`, tarde: true };
 }
 
-// Total del día: lo entregado y lo cobrado por ello, ya sin devoluciones (la
-// misma cuenta que «Ingresos netos» en /admin).
-function TotalDia({ pedidos }) {
+// Lo entregado y lo cobrado por ello, ya sin devoluciones (la misma cuenta que
+// «Ingresos netos» en /admin).
+function sumaDe(pedidos) {
   const entregados = pedidos.filter((o) => o.status === "entregado");
   const devuelto = entregados.reduce((s, o) => s + devueltoDe(o), 0);
   const total = entregados.reduce((s, o) => s + o.total_cents, 0) - devuelto;
+  return { entregados: entregados.length, devuelto, total };
+}
+
+function TotalDia({ titulo, pedidos }) {
+  const { entregados, devuelto, total } = sumaDe(pedidos);
   const rechazados = pedidos.filter((o) => o.status === "rechazado").length;
   const sinRecoger = pedidos.filter((o) => o.status === "no_recogido").length;
   const aparte = [
@@ -655,11 +674,11 @@ function TotalDia({ pedidos }) {
     <dl className="coc-total">
       <div>
         <dt>Pedidos entregados</dt>
-        <dd>{entregados.length}</dd>
+        <dd>{entregados}</dd>
         {aparte && <dd>aparte, {aparte}</dd>}
       </div>
       <div>
-        <dt>Total del día</dt>
+        <dt>{titulo}</dt>
         <dd>{fmtEUR(total)}</dd>
         {devuelto > 0 && <dd>ya descontados {fmtEUR(devuelto)} devueltos</dd>}
       </div>

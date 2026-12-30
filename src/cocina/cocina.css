@@ -235,18 +235,20 @@
 
 .coc-cerrados { margin-top: 22px; }
 .coc-cerrados summary { width: fit-content; padding: 13px 4px; cursor: pointer; font-weight: 600; color: var(--txt-2); }
-.coc-cerrados + .coc-cerrados { margin-top: 6px; }
 .coc-total {
   display: flex; flex-wrap: wrap; gap: 14px 48px; width: fit-content; max-width: 100%;
-  margin: 2px 0 14px; padding: 14px 20px 16px;
+  margin: 0 0 8px; padding: 14px 20px 16px;
   border: 1px solid var(--linea-2); border-radius: 16px; background: var(--panel);
 }
 .coc-total dt { font-weight: 600; color: var(--txt-2); }
 .coc-total dd { margin: 0; font-size: 34px; font-weight: 700; line-height: 1.2; }
 .coc-total dd + dd { font-size: 14px; font-weight: 400; color: var(--txt-2); }
+.coc-cerrados details[open] { margin-bottom: 14px; }
+.coc-cerrados details .coc-total { margin-bottom: 14px; }
 .coc-ticket--cerrado .coc-cuerpo { opacity: .75; }
 
 .coc-vacio { min-height: 55vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--txt-2); }
+.coc-main > .coc-vacio { min-height: 36vh; } /* deja sitio al total del día */
 .coc-vacio .icono { color: rgb(var(--bien)); }
 .coc-vacio--error .icono { color: rgb(var(--mal)); }
 .coc-vacio h2 { font-size: 28px; line-height: 1.2; color: var(--txt); }
