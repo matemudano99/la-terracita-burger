@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { sx } from "../sx";
 import { fmtEUR, EXTRAS, PANES, UPGRADES, precioDe, fusionarCarta, enLocal, ID_EXTRA, ID_PAN, ID_UPGRADE } from "../menu";
 import { LOCALES, LOCALES_WEB } from "../locales";
 import LtbMark from "../LtbMark";
 import LoginBox from "../LoginBox";
 import { getSesion, logout, authFetch } from "../authClient";
+import Icono from "./Iconos";
+import "./admin.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // /admin — panel de administración (solo rol admin).
@@ -71,11 +72,72 @@ const horaDe = (iso) =>
 const fechaDe = (iso) =>
   new Date(iso).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", timeZone: "Europe/Madrid" });
 
-const card = sx("border:1px solid rgba(246,241,233,.12);border-radius:16px;background:#0d0a07;padding:20px");
-const inputStyle = sx("width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(246,241,233,.18);background:#0a0806;color:#f6f1e9;font-size:14.5px;font-family:inherit;outline:none");
-const labelStyle = sx("display:block;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(246,241,233,.55);margin:0 0 6px");
-const btnAcc = sx("font-family:'Anton',sans-serif;font-size:14px;letter-spacing:.04em;padding:11px 20px;border-radius:100px;border:0;cursor:pointer;background:rgb(var(--acc));color:#0a0806");
-const btnGhost = sx("font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;padding:10px 16px;border-radius:100px;border:1px solid rgba(246,241,233,.22);background:transparent;color:#f6f1e9;cursor:pointer");
+// ── Piezas de diseño ─────────────────────────────────────────────────────────
+// Los estilos están en admin.css. Aquí, lo que se repite en varias pestañas.
+
+// Selector de una sola opción (periodo, local, categoría…). En el móvil se
+// desliza: al elegir una opción medio tapada, se coloca a la vista.
+function Selector({ etiqueta, opciones, valor, onCambio, salta = false }) {
+  return (
+    <div role="group" aria-label={etiqueta} className={`adm-selector ${salta ? "adm-selector--salta" : ""}`}>
+      {opciones.map((o) => (
+        <button key={o.id} aria-pressed={valor === o.id} onClick={(e) => { onCambio(o.id); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }); }}>{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+// Mensaje de error, de éxito o informativo.
+const ICONO_AVISO = { error: "aviso", ok: "hecho", info: "info", ojo: "aviso" };
+function Aviso({ tipo = "info", children }) {
+  return (
+    <div role={tipo === "error" ? "alert" : tipo === "ok" ? "status" : undefined} className={`adm-aviso adm-aviso--${tipo}`}>
+      <Icono n={ICONO_AVISO[tipo]} size={18} />
+      <div>{children}</div>
+    </div>
+  );
+}
+
+// Etiqueta de color. `tono` son los tres números del color: "120 220 130".
+const Etiqueta = ({ tono = "200 192 182", title, children }) => (
+  <span className="adm-etiqueta" title={title} style={{ "--tono": tono }}>{children}</span>
+);
+
+const NombreLocal = ({ id, corto = false }) => (
+  <span className="adm-local" style={{ "--tono": LOCALES[id]?.rgb || "200 192 182" }}>
+    {(corto ? LOCALES[id]?.corto : LOCALES[id]?.name) || id}
+  </span>
+);
+
+// Una cifra con su título y su nota (Resumen y Cuadre).
+const Cifra = ({ titulo, valor, nota, clase = "" }) => (
+  <div className={`adm-cifra ${clase}`}>
+    <div className="adm-cifra-titulo">{titulo}</div>
+    <div className="adm-cifra-valor">{valor}</div>
+    {nota && <div className="adm-cifra-nota">{nota}</div>}
+  </div>
+);
+
+// Ventana sobre la página. Se cierra con su botón, pulsando fuera o con Escape.
+function Ventana({ titulo, ancho = 560, onCerrar, children }) {
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === "Escape") onCerrar(); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [onCerrar]);
+
+  return (
+    <div onClick={onCerrar} className="adm-fondo">
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={titulo} className="adm-ventana" style={{ maxWidth: ancho }}>
+        <div className="adm-ventana-cab">
+          <h2>{titulo}</h2>
+          <button onClick={onCerrar} aria-label="Cerrar" className="adm-btn adm-btn--icono"><Icono n="cerrar" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export default function AdminPage() {
   const [sesion, setSesion] = useState(getSesion);
@@ -88,13 +150,13 @@ export default function AdminPage() {
   }
   if (sesion.user?.rol !== "admin" && sesion.user?.rol !== "gerencia") {
     return (
-      <div style={sx("min-height:100vh;display:grid;place-items:center;padding:24px;text-align:center")}>
+      <div className="adm adm-sin-acceso">
         <div>
-          <p style={sx("font-size:15px;color:rgba(246,241,233,.75);margin:0 0 8px")}>Esta zona es solo para administración.</p>
-          <p style={sx("font-size:13.5px;color:rgba(246,241,233,.5);margin:0 0 20px")}>Tu cuenta ({sesion.user?.email}) es de empleado. Vuelve al panel de cocina, o entra con la cuenta de administración.</p>
-          <div style={sx("display:flex;gap:10px;justify-content:center;flex-wrap:wrap")}>
-            <a href="/cocina" style={{ ...btnGhost, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>← Volver a cocina</a>
-            <button onClick={salir} style={btnGhost}>Entrar con otra cuenta</button>
+          <h1>Esta zona es solo para administración.</h1>
+          <p>Tu cuenta ({sesion.user?.email}) es de empleado. Vuelve al panel de cocina, o entra con la cuenta de administración.</p>
+          <div className="adm-acciones">
+            <a href="/cocina" className="adm-btn">← Volver a cocina</a>
+            <button onClick={salir} className="adm-btn">Entrar con otra cuenta</button>
           </div>
         </div>
       </div>
@@ -158,70 +220,62 @@ function Panel({ user, salir }) {
   const antiguos = conFiltros && !isNaN(desdeSel) && desdeSel < corteRgpd;
 
   return (
-    <div style={sx("min-height:100vh;padding-bottom:60px")}>
-      <header style={sx("position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px clamp(14px,3vw,28px);background:rgba(10,8,6,.94);backdrop-filter:blur(8px);border-bottom:1px solid rgba(246,241,233,.1)")}>
-        <div style={sx("display:flex;align-items:center;gap:12px")}>
+    <div className="adm">
+      <header className="adm-cab">
+        <div className="adm-marca">
           <LtbMark size={22} style={{ color: "#f6f1e9" }} />
           <div>
-            <div style={sx("font-family:'Anton',sans-serif;font-size:16px;letter-spacing:.06em;line-height:1")}>ADMINISTRACIÓN</div>
-            <div style={sx("font-size:11px;color:rgba(246,241,233,.5)")}>{user.nombre}{soloLectura ? " · gerencia (solo consulta)" : ""}</div>
+            <h1>Administración</h1>
+            <p>{user.nombre}{soloLectura ? " · gerencia (solo consulta)" : ""}</p>
           </div>
         </div>
-        <div style={sx("display:flex;align-items:center;gap:10px")}>
-          {!soloLectura && <a href="/cocina" style={btnGhost}>Cocina</a>}
-          <button onClick={salir} style={btnGhost}>Salir</button>
+        <nav className="adm-tabs" aria-label="Secciones del panel">
+          {TABS.map((t) => (
+            <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined}>{t.label}</button>
+          ))}
+        </nav>
+        <div className="adm-cab-acciones">
+          {!soloLectura && <a href="/cocina" className="adm-btn adm-btn--suave">Cocina</a>}
+          <button onClick={salir} className="adm-btn adm-btn--suave">Salir</button>
         </div>
       </header>
 
-      <main style={sx("max-width:1200px;margin:0 auto;padding:22px clamp(14px,3vw,28px);display:flex;flex-direction:column;gap:20px")}>
-        {/* Pestañas */}
-        <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
-          {TABS.map((t) => (
-            <button key={t.id} onClick={() => setTab(t.id)} style={sx(`font-family:'Anton',sans-serif;font-size:14px;letter-spacing:.04em;text-transform:uppercase;padding:11px 20px;border-radius:100px;cursor:pointer;border:1px solid ${tab === t.id ? "rgb(var(--acc))" : "rgba(246,241,233,.16)"};background:${tab === t.id ? "rgb(var(--acc))" : "transparent"};color:${tab === t.id ? "#0a0806" : "#f6f1e9"}`)}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-
+      <main className="adm-main">
         {/* Filtros de rango y local */}
         {conFiltros && (
-          <div style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:8px")}>
-            {RANGOS.map((r) => (
-              <button key={r.id} onClick={() => setRango(r.id)} style={sx(`font-size:13px;font-weight:600;padding:9px 16px;border-radius:100px;cursor:pointer;border:1px solid ${rango === r.id ? "rgb(var(--acc))" : "rgba(246,241,233,.16)"};background:${rango === r.id ? "rgb(var(--acc) / .14)" : "transparent"};color:${rango === r.id ? "rgb(var(--acc))" : "rgba(246,241,233,.75)"}`)}>
-                {r.label}
-              </button>
-            ))}
-            <span style={sx("width:1px;height:22px;background:rgba(246,241,233,.15);margin:0 4px")} />
-            {["", ...Object.keys(LOCALES)].map((id) => (
-              <button key={id || "ambos"} onClick={() => setLocalF(id)} style={sx(`font-size:13px;font-weight:600;padding:9px 16px;border-radius:100px;cursor:pointer;border:1px solid ${localF === id ? "rgb(var(--acc))" : "rgba(246,241,233,.16)"};background:${localF === id ? "rgb(var(--acc) / .14)" : "transparent"};color:${localF === id ? "rgb(var(--acc))" : "rgba(246,241,233,.75)"}`)}>
-                {id ? LOCALES[id].name : "Ambos locales"}
-              </button>
-            ))}
-            <button onClick={cargar} title="Actualizar" style={btnGhost}>↻</button>
+          <div className="adm-filtros">
+            <Selector etiqueta="Periodo" opciones={RANGOS} valor={rango} onCambio={setRango} />
+            <Selector
+              etiqueta="Local"
+              opciones={["", ...Object.keys(LOCALES)].map((id) => ({ id, label: id ? LOCALES[id].name : "Ambos locales" }))}
+              valor={localF}
+              onCambio={setLocalF}
+            />
+            <button onClick={cargar} title="Actualizar" aria-label="Actualizar" className="adm-btn adm-actualizar"><Icono n="actualizar" /><span>Actualizar</span></button>
           </div>
         )}
 
         {/* Rango a medida: cualquier par de fechas, sin límite de antigüedad */}
         {conFiltros && rango === "fechas" && (
-          <div style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:-10px")}>
-            <label style={sx("display:flex;align-items:center;gap:8px;font-size:13px;color:rgba(246,241,233,.65)")}>
+          <div className="adm-fechas">
+            <label>
               Desde
-              <input type="date" value={fechas.desde} max={fechas.hasta} onChange={(e) => setFechas((f) => ({ ...f, desde: e.target.value }))} style={{ ...inputStyle, width: "auto", padding: "9px 12px", colorScheme: "dark" }} />
+              <input type="date" className="adm-input" value={fechas.desde} max={fechas.hasta} onChange={(e) => setFechas((f) => ({ ...f, desde: e.target.value }))} />
             </label>
-            <label style={sx("display:flex;align-items:center;gap:8px;font-size:13px;color:rgba(246,241,233,.65)")}>
+            <label>
               Hasta
-              <input type="date" value={fechas.hasta} min={fechas.desde} max={isoDia(new Date())} onChange={(e) => setFechas((f) => ({ ...f, hasta: e.target.value }))} style={{ ...inputStyle, width: "auto", padding: "9px 12px", colorScheme: "dark" }} />
+              <input type="date" className="adm-input" value={fechas.hasta} min={fechas.desde} max={isoDia(new Date())} onChange={(e) => setFechas((f) => ({ ...f, hasta: e.target.value }))} />
             </label>
           </div>
         )}
 
         {antiguos && (
-          <p style={sx("margin:-8px 0 0;font-size:12.5px;line-height:1.5;color:rgba(246,241,233,.45)")}>
+          <p className="adm-nota">
             De los pedidos de hace más de 30 días se conservan fecha, local, estado e importe; el nombre, el teléfono y el detalle pueden salir anonimizados (RGPD).
           </p>
         )}
 
-        {error && <div role="alert" style={sx("padding:13px 16px;border-radius:12px;border:1px solid rgba(255,92,40,.5);background:rgba(255,92,40,.1);font-size:14px")}>{error}</div>}
+        {error && <Aviso tipo="error">{error}</Aviso>}
 
         {tab === "resumen" && <Resumen orders={orders} localF={localF} />}
         {tab === "historial" && <Historial orders={orders} />}
@@ -268,69 +322,69 @@ function Resumen({ orders, localF }) {
     eur: validos.filter((o) => o.local === id).reduce((s, o) => s + o.total_cents - devueltoDe(o), 0),
   }));
 
-  const kpi = (titulo, valor, extra) => (
-    <div style={card}>
-      <div style={sx("font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55);margin-bottom:8px")}>{titulo}</div>
-      <div style={sx("font-family:'Anton',sans-serif;font-size:34px;line-height:1;color:rgb(var(--acc))")}>{valor}</div>
-      {extra && <div style={sx("font-size:12px;color:rgba(246,241,233,.5);margin-top:6px")}>{extra}</div>}
-    </div>
-  );
+  const pendientes = orders.filter((o) => o.status === "nuevo" || o.status === "aceptado" || o.status === "lista").length;
+  const maxLocal = Math.max(1, ...porLocal.map((l) => l.eur));
+
+  // Altura del gráfico: se redondea hacia arriba a un número par para que la
+  // línea de en medio también marque pedidos enteros.
+  const techo = Math.ceil(maxHora / 2) * 2;
 
   return (
-    <div style={sx("display:flex;flex-direction:column;gap:16px")}>
-      <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px")}>
-        {kpi("Pedidos", validos.length, rechazados || noRecogidos ? `+ ${rechazados} rechazados · ${noRecogidos} sin recoger` : "ninguno rechazado")}
-        {kpi("Ingresos netos", fmtEUR(ingresos), devoluciones > 0 ? `ventas del periodo · ${fmtEUR(devoluciones)} devueltos` : "ventas del periodo, ya sin devoluciones")}
-        {kpi("Ticket medio", validos.length ? fmtEUR(ticketMedio) : "—")}
-        {kpi("Pendientes ahora", orders.filter((o) => o.status === "nuevo" || o.status === "aceptado" || o.status === "lista").length, "nuevos + en cocina + listas")}
+    <div className="adm-pila">
+      <div className="adm-panel adm-cifras">
+        <Cifra titulo="Pedidos" valor={validos.length} nota={rechazados || noRecogidos ? `+ ${rechazados} rechazados · ${noRecogidos} sin recoger` : "ninguno rechazado"} />
+        <Cifra titulo="Ingresos netos" valor={fmtEUR(ingresos)} nota={devoluciones > 0 ? `ventas del periodo · ${fmtEUR(devoluciones)} devueltos` : "ventas del periodo, ya sin devoluciones"} />
+        <Cifra titulo="Ticket medio" valor={validos.length ? fmtEUR(ticketMedio) : "—"} />
+        <Cifra titulo="Pendientes ahora" valor={pendientes} nota="nuevos + en cocina + listas" clase={pendientes > 0 ? "adm-cifra--viva" : ""} />
       </div>
 
-      <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px")}>
-        {/* Pedidos por hora */}
-        <div style={card}>
-          <div style={sx("font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55);margin-bottom:16px")}>Pedidos por hora</div>
-          <div style={sx("display:flex;align-items:flex-end;gap:4px;height:120px")}>
+      <div className={`adm-graficos ${localF ? "adm-graficos--dos" : ""}`}>
+        <section className="adm-panel">
+          <h2 className="adm-titulo">Pedidos por hora</h2>
+          <div className="adm-horas">
+            {[techo, techo / 2, 0].map((n) => (
+              <div key={n} className="adm-horas-linea" style={{ bottom: `${(n / techo) * 100}%` }}><span>{n}</span></div>
+            ))}
             {horas.map(({ h, n }) => (
-              <div key={h} title={`${h}:00 — ${n} pedido${n === 1 ? "" : "s"}`} style={sx("flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end")}>
-                <span style={sx(`font-size:10px;color:rgba(246,241,233,${n ? ".8" : ".25"})`)}>{n || ""}</span>
-                <div style={sx(`width:100%;border-radius:4px 4px 0 0;background:${n ? "rgb(var(--acc))" : "rgba(246,241,233,.08)"};height:${n ? Math.max(6, (n / maxHora) * 78) : 3}px`)} />
-                <span style={sx("font-size:9.5px;color:rgba(246,241,233,.4)")}>{h}</span>
+              <div key={h} className="adm-hora" tabIndex={n ? 0 : undefined} role="img" aria-label={`${h}:00, ${n} pedido${n === 1 ? "" : "s"}`}>
+                {n > 0 && (
+                  <div className="adm-hora-barra" style={{ height: `${(n / techo) * 100}%` }}>
+                    <b>{n}</b>
+                    <span className="adm-hora-globo">{h}:00 — {n} pedido{n === 1 ? "" : "s"}</span>
+                  </div>
+                )}
+                <i>{h}</i>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* Top productos */}
-        <div style={card}>
-          <div style={sx("font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55);margin-bottom:16px")}>Más pedidos</div>
-          {top.length === 0 && <p style={sx("margin:0;font-size:13px;color:rgba(246,241,233,.45)")}>Sin datos en este periodo.</p>}
-          <div style={sx("display:flex;flex-direction:column;gap:10px")}>
+        <section className="adm-panel">
+          <h2 className="adm-titulo">Más pedidos</h2>
+          {top.length === 0 && <p className="adm-vacio">Sin datos en este periodo.</p>}
+          <div className="adm-barras">
             {top.map(([name, n]) => (
               <div key={name}>
-                <div style={sx("display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px")}>
-                  <span>{name}</span><strong style={sx("color:rgb(var(--acc))")}>{n}</strong>
-                </div>
-                <div style={sx("height:7px;border-radius:100px;background:rgba(246,241,233,.08);overflow:hidden")}>
-                  <div style={sx(`height:100%;border-radius:100px;background:rgb(var(--acc));width:${(n / maxProd) * 100}%`)} />
-                </div>
+                <div className="adm-barra-texto"><span>{name}</span><strong>{n}</strong></div>
+                <div className="adm-barra"><div style={{ width: `${(n / maxProd) * 100}%` }} /></div>
               </div>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* Por local */}
         {!localF && (
-          <div style={card}>
-            <div style={sx("font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55);margin-bottom:16px")}>Por local</div>
-            <div style={sx("display:flex;flex-direction:column;gap:14px")}>
+          <section className="adm-panel">
+            <h2 className="adm-titulo">Por local</h2>
+            <div className="adm-barras">
               {porLocal.map((l) => (
-                <div key={l.id} style={sx("display:flex;align-items:center;justify-content:space-between;gap:10px")}>
-                  <span style={{ ...sx("font-family:'Anton',sans-serif;font-size:17px;text-transform:uppercase"), color: `rgb(${LOCALES[l.id].rgb})` }}>{LOCALES[l.id].name}</span>
-                  <span style={sx("font-size:13.5px;color:rgba(246,241,233,.75)")}>{l.n} pedidos · <strong style={sx("color:#f6f1e9")}>{fmtEUR(l.eur)}</strong></span>
+                <div key={l.id}>
+                  <div className="adm-barra-texto"><NombreLocal id={l.id} /><strong>{fmtEUR(l.eur)}</strong></div>
+                  <div className="adm-barra" style={{ "--tono": LOCALES[l.id].rgb }}><div style={{ width: `${(l.eur / maxLocal) * 100}%` }} /></div>
+                  <div className="adm-barra-nota">{l.n} pedidos</div>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         )}
       </div>
     </div>
@@ -377,59 +431,71 @@ function Historial({ orders }) {
   };
 
   return (
-    <div style={sx("display:flex;flex-direction:column;gap:12px")}>
+    <div className="adm-pila">
       <Cuadre orders={orders} />
 
-      <div style={sx("display:flex;flex-wrap:wrap;gap:10px;align-items:center")}>
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nº, nombre o teléfono" style={{ ...inputStyle, maxWidth: 340 }} />
-        <span style={sx("font-size:12.5px;color:rgba(246,241,233,.5)")}>{filtrados.length} pedido{filtrados.length === 1 ? "" : "s"}</span>
-        <button onClick={exportCSV} disabled={filtrados.length === 0} style={{ ...btnGhost, marginLeft: "auto", opacity: filtrados.length ? 1 : 0.4 }}>Exportar CSV</button>
+      <div className="adm-busqueda">
+        <div className="adm-buscador">
+          <Icono n="buscar" />
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nº, nombre o teléfono" aria-label="Buscar por nº, nombre o teléfono" className="adm-input" />
+        </div>
+        <span className="adm-nota">{filtrados.length} pedido{filtrados.length === 1 ? "" : "s"}</span>
+        <button onClick={exportCSV} disabled={filtrados.length === 0} className="adm-btn"><Icono n="descargar" />Exportar CSV</button>
       </div>
 
-      {filtrados.length === 0 && <p style={sx("margin:16px 0;font-size:13.5px;color:rgba(246,241,233,.45)")}>No hay pedidos en este periodo.</p>}
+      {filtrados.length === 0 && <div className="adm-panel adm-vacio">No hay pedidos en este periodo.</div>}
 
-      <div style={sx("display:flex;flex-direction:column;gap:8px")}>
-        {filtrados.slice(0, limite).map((o) => {
-          const e = estadoDe(o);
-          const open = abierto === o.id;
-          return (
-            <div key={o.id} style={{ ...card, padding: 0, overflow: "hidden" }}>
-              <button onClick={() => setAbierto(open ? null : o.id)} style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;width:100%;padding:14px 18px;border:0;background:transparent;color:#f6f1e9;cursor:pointer;text-align:left;font-family:inherit;font-size:14px")}>
-                <span style={sx("font-family:'Anton',sans-serif;font-size:20px;color:rgb(var(--acc));min-width:64px")}>#{o.code}</span>
-                <span style={sx("font-size:12.5px;color:rgba(246,241,233,.6);min-width:88px")}>{fechaDe(o.created_at)} · {horaDe(o.created_at)}</span>
-                <span style={{ ...sx("font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 11px;border-radius:100px"), color: `rgb(${e.color})`, border: `1px solid rgb(${e.color} / .5)`, background: `rgb(${e.color} / .1)` }}>{e.label}</span>
-                <span style={{ ...sx("font-size:12px;font-weight:700;text-transform:uppercase"), color: `rgb(${LOCALES[o.local]?.rgb || "255 197 49"})` }}>{LOCALES[o.local]?.name || o.local}</span>
-                <span style={sx("flex:1")}>{o.nombre}</span>
-                {o.programado_para && <span title={`Programado para las ${horaDe(o.programado_para)}`} style={sx("font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:100px;border:1px solid rgb(180 165 255 / .5);color:rgb(190,178,255)")}>Programado</span>}
-                {o.entrega === "domicilio" && <span style={sx("font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:100px;border:1px solid rgb(var(--emb) / .5);color:rgb(var(--emb))")}>Domicilio</span>}
-                {o.pago_estado === "pagado" && <span style={sx("font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:100px;border:1px solid rgb(120 220 130 / .5);color:rgb(120,220,130)")}>Pagado</span>}
-                {o.pago_estado === "reembolso_parcial" && <span title={`Devuelto ${fmtEUR(o.reembolsado_cents || 0)}`} style={sx("font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:100px;border:1px solid rgb(255 180 90 / .5);color:rgb(255,190,110)")}>Devuelto parcial</span>}
-                {o.pago_estado === "reembolsado" && <span style={sx("font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:100px;border:1px solid rgba(246,241,233,.3);color:rgba(246,241,233,.7)")}>Devuelto</span>}
-                {/* Importe bruto (suma de productos, sin promo ni envío) en grande;
-                    debajo, lo cobrado si es distinto. */}
-                <span title="Importe bruto: suma de los productos, sin promo ni envío" style={sx("display:flex;flex-direction:column;align-items:flex-end;line-height:1.1")}>
-                  <strong style={sx("font-family:'Anton',sans-serif;font-size:17px")}>{fmtEUR(brutoDe(o))}</strong>
-                  {brutoDe(o) !== o.total_cents && <span style={sx("font-size:11px;color:rgba(246,241,233,.55)")}>cobrado {fmtEUR(o.total_cents)}</span>}
-                </span>
-                <span style={sx("color:rgba(246,241,233,.4)")}>{open ? "▲" : "▼"}</span>
-              </button>
-              {open && (
-                <div style={sx("padding:0 18px 16px;border-top:1px dashed rgba(246,241,233,.14)")}>
-                  <div style={sx("padding-top:12px;font-size:13.5px;color:rgba(246,241,233,.75)")}>
-                    Tel. <a href={`tel:${o.telefono}`} style={sx("color:#f6f1e9")}>{o.telefono}</a>
-                    {o.ready_at && <> · lista ~{horaDe(o.ready_at)}</>}
+      {filtrados.length > 0 && (
+        <div className="adm-panel adm-pedidos">
+          <div className="adm-pedido-fila adm-pedidos-cab" aria-hidden="true">
+            <span>Nº</span><span>Fecha</span><span>Estado</span><span>Local</span><span>Cliente</span><span /><span className="adm-pedido-importe">Productos</span><span />
+          </div>
+          {filtrados.slice(0, limite).map((o) => {
+            const e = estadoDe(o);
+            const open = abierto === o.id;
+            return (
+              <div key={o.id} className={`adm-pedido ${open ? "adm-pedido--abierto" : ""}`}>
+                <button onClick={() => setAbierto(open ? null : o.id)} aria-expanded={open} className="adm-pedido-fila">
+                  <span className="adm-pedido-codigo">#{o.code}</span>
+                  <span className="adm-pedido-fecha">{fechaDe(o.created_at)} · {horaDe(o.created_at)}</span>
+                  <span className="adm-pedido-estado"><Etiqueta tono={e.color}>{e.label}</Etiqueta></span>
+                  <span className="adm-pedido-local"><NombreLocal id={o.local} /></span>
+                  <span className="adm-pedido-nombre">{o.nombre}</span>
+                  <span className="adm-pedido-marcas">
+                    {o.programado_para && <Etiqueta tono="190 178 255" title={`Programado para las ${horaDe(o.programado_para)}`}>Programado</Etiqueta>}
+                    {o.entrega === "domicilio" && <Etiqueta tono="255 140 90">Domicilio</Etiqueta>}
+                    {o.pago_estado === "pagado" && <span className="adm-pagado"><Icono n="hecho" size={14} />Pagado</span>}
+                    {o.pago_estado === "reembolso_parcial" && <Etiqueta tono="255 190 110" title={`Devuelto ${fmtEUR(o.reembolsado_cents || 0)}`}>Devuelto parcial</Etiqueta>}
+                    {o.pago_estado === "reembolsado" && <Etiqueta>Devuelto</Etiqueta>}
+                  </span>
+                  {/* Importe bruto (suma de productos, sin promo ni envío) en grande;
+                      debajo, lo cobrado si es distinto. */}
+                  <span className="adm-pedido-importe" title="Importe bruto: suma de los productos, sin promo ni envío">
+                    <strong>{fmtEUR(brutoDe(o))}</strong>
+                    {brutoDe(o) !== o.total_cents && <small>cobrado {fmtEUR(o.total_cents)}</small>}
+                  </span>
+                  <span className="adm-pedido-flecha"><Icono n="flecha" /></span>
+                </button>
+                {open && (
+                  <div className="adm-pedido-detalle">
+                    <div className="adm-pedido-datos">
+                      <div>
+                        Tel. <a href={`tel:${o.telefono}`}>{o.telefono}</a>
+                        {o.ready_at && <> · lista ~{horaDe(o.ready_at)}</>}
+                      </div>
+                      {o.nota && <div className="adm-pedido-nota">Nota: {o.nota}</div>}
+                    </div>
+                    <Desglose o={o} />
                   </div>
-                  {o.nota && <div style={sx("margin-top:10px;font-size:13px;color:rgb(var(--acc))")}>Nota: {o.nota}</div>}
-                  <Desglose o={o} />
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {filtrados.length > limite && (
-        <button onClick={() => setLimite((n) => n + 200)} style={{ ...btnGhost, alignSelf: "center" }}>
+        <button onClick={() => setLimite((n) => n + 200)} className="adm-btn adm-centrado">
           Ver más ({filtrados.length - limite} pedido{filtrados.length - limite === 1 ? "" : "s"} más)
         </button>
       )}
@@ -454,41 +520,37 @@ function Desglose({ o }) {
   // diferencia como descuento en vez de esconderla.
   const sinExplicar = productos - promo + envio - o.total_cents;
 
-  const fila = (etiqueta, valor, opts = {}) => (
-    <div style={{ ...sx("display:flex;justify-content:space-between;gap:14px;font-size:13.5px;line-height:1.5"), color: opts.color || "rgba(246,241,233,.75)", fontWeight: opts.fuerte ? 700 : 400 }}>
-      <span>{etiqueta}</span>
-      <span style={sx("white-space:nowrap;font-variant-numeric:tabular-nums")}>{valor}</span>
-    </div>
+  const fila = (etiqueta, valor, clase = "") => (
+    <div className={`adm-suma-fila ${clase}`}><span>{etiqueta}</span><span>{valor}</span></div>
   );
-  const sub = (txt, color) => <div style={{ ...sx("font-size:12px;padding-left:22px;line-height:1.45"), color: color || "rgba(246,241,233,.55)" }}>{txt}</div>;
 
   return (
-    <div style={sx("margin-top:12px;max-width:520px;display:flex;flex-direction:column;gap:6px")}>
+    <div className="adm-recibo">
       {items.map((it, i) => (
-        <div key={i}>
-          <div style={sx("display:flex;justify-content:space-between;gap:14px;font-size:13.5px;line-height:1.45")}>
+        <div key={i} className="adm-recibo-item">
+          <div className="adm-suma-fila">
             <span>
               <strong>{it.qty}×</strong> {it.name}{it.variant ? ` (${it.variant})` : ""}
-              {it.qty > 1 && it.unitCents ? <span style={sx("color:rgba(246,241,233,.45)")}> · {fmtEUR(it.unitCents)} c/u</span> : null}
-              {it.descuento ? <span style={sx("color:rgb(var(--emb));font-weight:700")}> · oferta −{it.descuento} %</span> : null}
+              {it.qty > 1 && it.unitCents ? <small> · {fmtEUR(it.unitCents)} c/u</small> : null}
+              {it.descuento ? <b className="adm-oferta"> · oferta −{it.descuento} %</b> : null}
             </span>
-            <span style={sx("white-space:nowrap;font-variant-numeric:tabular-nums")}>{fmtEUR(it.lineCents || 0)}</span>
+            <span>{fmtEUR(it.lineCents || 0)}</span>
           </div>
-          {it.upgrade && sub(`+ ${it.upgrade}`)}
-          {it.pan && sub(`Pan: ${it.pan}`)}
-          {(it.extras || []).map((x) => <div key={x}>{sub(`+ ${x}`)}</div>)}
-          {it.nota && sub(`Nota: ${it.nota}`, "rgb(var(--acc))")}
+          {it.upgrade && <div className="adm-recibo-sub">+ {it.upgrade}</div>}
+          {it.pan && <div className="adm-recibo-sub">Pan: {it.pan}</div>}
+          {(it.extras || []).map((x) => <div key={x} className="adm-recibo-sub">+ {x}</div>)}
+          {it.nota && <div className="adm-recibo-sub adm-pedido-nota">Nota: {it.nota}</div>}
         </div>
       ))}
 
-      <div style={sx("margin-top:4px;padding-top:8px;border-top:1px solid rgba(246,241,233,.12);display:flex;flex-direction:column;gap:3px")}>
+      <div className="adm-recibo-total">
         {(promo > 0 || envio > 0 || sinExplicar !== 0) && fila("Productos", fmtEUR(productos))}
-        {promo > 0 && fila("Promo web (50 % en la 2ª hamburguesa)", `− ${fmtEUR(promo)}`, { color: "rgb(var(--emb))" })}
-        {sinExplicar > 0 && fila("Descuento aplicado", `− ${fmtEUR(sinExplicar)}`, { color: "rgb(var(--emb))" })}
+        {promo > 0 && fila("Promo web (50 % en la 2ª hamburguesa)", `− ${fmtEUR(promo)}`, "adm-oferta")}
+        {sinExplicar > 0 && fila("Descuento aplicado", `− ${fmtEUR(sinExplicar)}`, "adm-oferta")}
         {envio > 0 && fila("Envío a domicilio", `+ ${fmtEUR(envio)}`)}
-        {fila(devuelto > 0 ? "Cobrado" : "Total cobrado", fmtEUR(o.total_cents), { fuerte: true, color: "#f6f1e9" })}
-        {devuelto > 0 && fila("Devuelto al cliente", `− ${fmtEUR(devuelto)}`, { color: "rgb(255,140,110)" })}
-        {devuelto > 0 && fila("Neto", fmtEUR(o.total_cents - devuelto), { fuerte: true, color: "#f6f1e9" })}
+        {fila(devuelto > 0 ? "Cobrado" : "Total cobrado", fmtEUR(o.total_cents), "adm-fuerte")}
+        {devuelto > 0 && fila("Devuelto al cliente", `− ${fmtEUR(devuelto)}`, "adm-resta")}
+        {devuelto > 0 && fila("Neto", fmtEUR(o.total_cents - devuelto), "adm-fuerte")}
       </div>
     </div>
   );
@@ -506,24 +568,16 @@ function Cuadre({ orders }) {
 
   if (online.length === 0 && enLocal.length === 0) return null;
 
-  const fila = (etiqueta, valor, nota, opts = {}) => (
-    <div style={{ ...sx("display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:8px 0"), borderTop: opts.linea ? "1px solid rgba(246,241,233,.12)" : "none" }}>
-      <span style={sx(`font-size:${opts.fuerte ? "14.5px" : "13.5px"};font-weight:${opts.fuerte ? "700" : "400"};color:${opts.fuerte ? "#f6f1e9" : "rgba(246,241,233,.8)"}`)}>
-        {etiqueta}
-        {nota && <span style={sx("font-size:11.5px;color:rgba(246,241,233,.4);margin-left:8px")}>{nota}</span>}
-      </span>
-      <strong style={{ ...sx(`font-family:'Anton',sans-serif;font-size:${opts.fuerte ? "22px" : "17px"};white-space:nowrap`), color: opts.color || "#f6f1e9" }}>{valor}</strong>
-    </div>
-  );
-
   return (
-    <div style={card}>
-      <div style={sx("font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55);margin-bottom:4px")}>Cuadre</div>
-      {fila("Cobrado online", fmtEUR(bruto), `${online.length} cobro${online.length === 1 ? "" : "s"}`)}
-      {devuelto > 0 && fila("Devoluciones", `− ${fmtEUR(devuelto)}`, null, { color: "rgb(255,140,110)" })}
-      {fila("Neto cobrado", fmtEUR(bruto - devuelto), null, { linea: true, fuerte: true })}
-      {enLocal.length > 0 && fila("Cobrado en el local", fmtEUR(enLocalCents), `${enLocal.length} pedido${enLocal.length === 1 ? "" : "s"}`, { linea: true, color: "rgba(246,241,233,.75)" })}
-    </div>
+    <section className="adm-panel">
+      <h2 className="adm-titulo adm-titulo--pegado">Cuadre</h2>
+      <div className="adm-cifras adm-cifras--medias">
+        <Cifra titulo="Cobrado online" valor={fmtEUR(bruto)} nota={`${online.length} cobro${online.length === 1 ? "" : "s"}`} />
+        {devuelto > 0 && <Cifra titulo="Devoluciones" valor={`− ${fmtEUR(devuelto)}`} clase="adm-cifra--resta" />}
+        <Cifra titulo="Neto cobrado" valor={fmtEUR(bruto - devuelto)} clase="adm-cifra--clave" />
+        {enLocal.length > 0 && <Cifra titulo="Cobrado en el local" valor={fmtEUR(enLocalCents)} nota={`${enLocal.length} pedido${enLocal.length === 1 ? "" : "s"}`} />}
+      </div>
+    </section>
   );
 }
 
@@ -639,43 +693,43 @@ function Carta({ soloLectura = false }) {
   const categoria = categorias.find((c) => c.id === grupo);
 
   return (
-    <div style={sx("display:flex;flex-direction:column;gap:16px")}>
-      {error && <div role="alert" style={sx("padding:13px 16px;border-radius:12px;border:1px solid rgba(255,92,40,.5);background:rgba(255,92,40,.1);font-size:14px;line-height:1.5")}>{error}</div>}
-      {aviso && <div style={sx("padding:12px 16px;border-radius:12px;border:1px solid rgb(120 220 130 / .4);background:rgb(120 220 130 / .08);font-size:13.5px")}>{aviso}</div>}
+    <div className="adm-pila">
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
 
-      <div style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:8px")}>
-        {[...categorias.map((c) => ({ id: c.id, label: c.label })), ...GRUPOS_SUELTOS.map((g) => ({ id: g.id, label: g.label }))].map((g) => (
-          <button key={g.id} onClick={() => setGrupo(g.id)} style={sx(`font-size:13px;font-weight:600;padding:9px 16px;border-radius:100px;cursor:pointer;border:1px solid ${grupo === g.id ? "rgb(var(--acc))" : "rgba(246,241,233,.16)"};background:${grupo === g.id ? "rgb(var(--acc) / .14)" : "transparent"};color:${grupo === g.id ? "rgb(var(--acc))" : "rgba(246,241,233,.75)"}`)}>
-            {g.label}
-          </button>
-        ))}
+      <div className="adm-filtros adm-filtros--carta">
+        <Selector etiqueta="Categoría" opciones={[...categorias, ...GRUPOS_SUELTOS]} valor={grupo} onCambio={setGrupo} salta />
         {categoria && !soloLectura && (
-          <button onClick={() => setEditando({ nuevo: true, categoria: categoria.id })} style={{ ...btnAcc, marginLeft: "auto" }}>+ Nuevo producto</button>
+          <button onClick={() => setEditando({ nuevo: true, categoria: categoria.id })} className="adm-btn adm-btn--acc">+ Nuevo producto</button>
         )}
       </div>
 
-      {categoria && categoria.items.map((item) => (
-        <ProductoCard
-          key={item.id}
-          soloLectura={soloLectura}
-          item={item}
-          precios={precios}
-          cartaLocal={cartaLocal}
-          onPrecio={guardarPrecio}
-          onLocal={guardarLocal}
-          onEditar={() => setEditando({ item })}
-          onQuitar={() => quitarProducto(item)}
-        />
-      ))}
+      {categoria && categoria.items.length > 0 && (
+        <div className="adm-panel adm-lista">
+          {categoria.items.map((item) => (
+            <ProductoCard
+              key={item.id}
+              soloLectura={soloLectura}
+              item={item}
+              precios={precios}
+              cartaLocal={cartaLocal}
+              onPrecio={guardarPrecio}
+              onLocal={guardarLocal}
+              onEditar={() => setEditando({ item })}
+              onQuitar={() => quitarProducto(item)}
+            />
+          ))}
+        </div>
+      )}
 
       {sueltos && (
-        <div style={{ ...card, padding: 0, overflow: "hidden" }}>
-          <div style={sx("padding:16px 20px 8px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55)")}>{sueltos.label}</div>
+        <section className="adm-panel adm-lista">
+          <h2 className="adm-titulo">{sueltos.label}</h2>
           {sueltos.lista.map((x) => (
-            <div key={x.id} style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:11px 20px;border-top:1px solid rgba(246,241,233,.09)")}>
-              <span style={sx("flex:1;min-width:min(100%,180px);font-size:14px")}>
+            <div key={x.id} className="adm-suelto">
+              <span className="adm-suelto-nombre">
                 {x.label}
-                {x.locales && <span style={sx("margin-left:9px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding:3px 9px;border-radius:100px;border:1px solid rgba(246,241,233,.25);color:rgba(246,241,233,.6)")}>Solo {x.locales.map((id) => LOCALES[id]?.corto || id).join(" y ")}</span>}
+                {x.locales && <Etiqueta>Solo {x.locales.map((id) => LOCALES[id]?.corto || id).join(" y ")}</Etiqueta>}
               </span>
               {soloLectura ? (
                 <PrecioFijo cents={precioDe(precios, sueltos.prefijo(x.id), "u", x.cents)} base={x.cents} />
@@ -691,24 +745,24 @@ function Carta({ soloLectura = false }) {
               )}
             </div>
           ))}
-        </div>
+        </section>
       )}
 
       {ocultos.length > 0 && (
-        <details style={card}>
-          <summary style={sx("cursor:pointer;font-size:13px;color:rgba(246,241,233,.6)")}>Ocultos de la carta ({ocultos.length})</summary>
-          <div style={sx("display:flex;flex-direction:column;gap:8px;margin-top:12px")}>
+        <details className="adm-panel adm-desplegable">
+          <summary>Ocultos de la carta ({ocultos.length})</summary>
+          <div>
             {ocultos.map((p) => (
-              <div key={p.id} style={sx("display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13.5px")}>
-                <span style={sx("color:rgba(246,241,233,.7)")}>{p.nombre}</span>
-                {!soloLectura && <button onClick={() => recuperar(p)} style={btnGhost}>Recuperar</button>}
+              <div key={p.id} className="adm-suelto">
+                <span className="adm-suelto-nombre">{p.nombre}</span>
+                {!soloLectura && <button onClick={() => recuperar(p)} className="adm-btn">Recuperar</button>}
               </div>
             ))}
           </div>
         </details>
       )}
 
-      <p style={sx("margin:0;font-size:12px;line-height:1.6;color:rgba(246,241,233,.45)")}>
+      <p className="adm-nota">
         {soloLectura
           ? "Modo consulta: ves los precios, ofertas y agotados vigentes, pero los cambios los hace un administrador."
           : "Todo lo que cambies aquí se ve al instante en la web y es lo que cobra el servidor. Los productos de la carta base no se borran: se ocultan, y se recuperan desde arriba."}
@@ -737,63 +791,66 @@ function Carta({ soloLectura = false }) {
 // Precio en modo consulta: el vigente, y el de la carta si se cambió.
 function PrecioFijo({ cents, base }) {
   return (
-    <span style={sx("display:inline-flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums")}>
-      {cents !== base && <span style={sx("font-size:11px;color:rgb(var(--emb))")}>antes {aEuros(base)} €</span>}
-      <strong style={sx("font-size:14px")}>{aEuros(cents)} €</strong>
+    <span className="adm-precio-fijo">
+      {cents !== base && <span className="adm-antes">antes {aEuros(base)} €</span>}
+      <strong>{aEuros(cents)} €</strong>
     </span>
   );
 }
 
 function ProductoCard({ item, precios, cartaLocal, onPrecio, onLocal, onEditar, onQuitar, soloLectura = false }) {
   return (
-    <div style={card}>
-      <div style={sx("display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin-bottom:10px")}>
-        <div style={sx("flex:1;min-width:min(100%,220px)")}>
-          <span style={sx("font-family:'Anton',sans-serif;font-size:19px;letter-spacing:.02em;text-transform:uppercase")}>{item.name}</span>
-          {item.tag && <span style={sx("font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding:3px 9px;border-radius:100px;background:rgb(var(--emb) / .16);color:rgb(var(--emb));margin-left:9px")}>{item.tag}</span>}
-          {item.nuevo && <span style={sx("font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding:3px 9px;border-radius:100px;border:1px solid rgb(120 220 130 / .5);color:rgb(120,220,130);margin-left:9px")}>creado aquí</span>}
-          {item.locales && <span style={sx("font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding:3px 9px;border-radius:100px;border:1px solid rgba(246,241,233,.25);color:rgba(246,241,233,.6);margin-left:9px")}>Solo {item.locales.map((id) => LOCALES[id]?.corto || id).join(" y ")}</span>}
-          {item.desc && <div style={sx("font-size:12.5px;line-height:1.5;color:rgba(246,241,233,.55);margin-top:4px")}>{item.desc}</div>}
-        </div>
-        {!soloLectura && (
-          <div style={sx("display:flex;gap:8px")}>
-            <button onClick={onEditar} style={{ ...btnGhost, padding: "8px 14px" }}>✎ Editar</button>
-            <button onClick={onQuitar} style={{ ...btnGhost, padding: "8px 14px", color: "rgb(255,140,110)", borderColor: "rgba(255,92,40,.4)" }}>Quitar</button>
-          </div>
-        )}
+    <article className={`adm-producto ${soloLectura ? "adm-producto--consulta" : ""}`}>
+      <div className="adm-producto-info">
+        <h3>
+          {item.name}
+          {item.tag && <Etiqueta tono="255 140 90">{item.tag}</Etiqueta>}
+          {item.nuevo && <Etiqueta tono="120 220 130">creado aquí</Etiqueta>}
+          {item.locales && <Etiqueta>Solo {item.locales.map((id) => LOCALES[id]?.corto || id).join(" y ")}</Etiqueta>}
+        </h3>
+        {item.desc && <p>{item.desc}</p>}
       </div>
 
-      {(item.variants || []).map((v) => (
-        <div key={v.id} style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(246,241,233,.08)")}>
-          <span style={sx("flex:1;min-width:120px;font-size:13.5px;color:rgba(246,241,233,.8)")}>{v.label || "Precio"}</span>
-          {soloLectura
-            ? <PrecioFijo cents={precioDe(precios, item.id, v.id, v.cents)} base={v.cents} />
-            : <PrecioInput itemId={item.id} variantId={v.id} base={v.cents} precios={precios} nombre={item.name} onGuardar={onPrecio} />}
+      {!soloLectura && (
+        <div className="adm-producto-acciones">
+          <button onClick={onEditar} className="adm-btn"><Icono n="editar" />Editar</button>
+          <button onClick={onQuitar} className="adm-btn adm-btn--mal">Quitar</button>
         </div>
-      ))}
+      )}
 
-      <div style={sx("display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px;padding-top:11px;border-top:1px dashed rgba(246,241,233,.14)")}>
+      <div className="adm-producto-precios">
+        {(item.variants || []).map((v) => (
+          <div key={v.id} className="adm-variante">
+            <span>{v.label || "Precio"}</span>
+            {soloLectura
+              ? <PrecioFijo cents={precioDe(precios, item.id, v.id, v.cents)} base={v.cents} />
+              : <PrecioInput itemId={item.id} variantId={v.id} base={v.cents} precios={precios} nombre={item.name} onGuardar={onPrecio} />}
+          </div>
+        ))}
+      </div>
+
+      <div className="adm-producto-locales">
         {LOCALES_WEB.filter((l) => enLocal(item, l.id)).map(({ id }) => {
           const estado = cartaLocal[id]?.[item.id] || {};
           const agotado = !!estado.agotado;
           return (
-            <div key={id} style={sx("display:flex;align-items:center;gap:8px")}>
-              <span style={{ ...sx("font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em"), color: `rgb(${LOCALES[id].rgb})` }}>{LOCALES[id].name.split(" ")[0]}</span>
+            <div key={id} className="adm-producto-local">
+              <NombreLocal id={id} corto />
               <button
                 onClick={() => onLocal(id, item.id, { agotado: !agotado })}
                 disabled={soloLectura}
-                style={sx(`font-size:11.5px;font-weight:700;padding:7px 12px;border-radius:100px;cursor:${soloLectura ? "default" : "pointer"};border:1px solid ${agotado ? "rgba(255,92,40,.55)" : "rgba(246,241,233,.16)"};background:${agotado ? "rgba(255,92,40,.12)" : "transparent"};color:${agotado ? "rgb(255,140,110)" : "rgba(246,241,233,.55)"}`)}
+                className={`adm-dispo ${agotado ? "adm-dispo--no" : ""}`}
               >
-                {agotado ? "✕ Agotado" : "✓ Disponible"}
+                <Icono n={agotado ? "cerrar" : "hecho"} size={14} />{agotado ? "Agotado" : "Disponible"}
               </button>
               {soloLectura
-                ? estado.descuento ? <span style={sx("font-size:12.5px;font-weight:700;color:rgb(var(--emb))")}>oferta −{estado.descuento} %</span> : null
+                ? estado.descuento ? <b className="adm-oferta">oferta −{estado.descuento} %</b> : null
                 : <DescuentoInput valor={estado.descuento || 0} onGuardar={(descuento) => onLocal(id, item.id, { descuento })} />}
             </div>
           );
         })}
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -807,25 +864,25 @@ function PrecioInput({ itemId, variantId, base, precios, nombre, onGuardar }) {
   const sinGuardar = cents !== null && cents !== vigente;
 
   return (
-    <div style={sx("display:flex;align-items:center;gap:8px")}>
-      {cambiado && <span style={sx("font-size:11px;color:rgb(var(--emb))")}>antes {aEuros(base)} €</span>}
-      <input
-        value={txt}
-        onChange={(e) => setTxt(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter" && sinGuardar) onGuardar(itemId, variantId, cents, nombre); }}
-        inputMode="decimal"
-        aria-label={`Precio de ${nombre}${variantId !== "u" ? " " + variantId : ""}`}
-        style={{ ...inputStyle, width: 88, padding: "8px 10px", textAlign: "right", borderColor: cents === null ? "rgba(255,92,40,.6)" : sinGuardar ? "rgb(var(--acc))" : "rgba(246,241,233,.18)" }}
-      />
-      <span style={sx("font-size:13px;color:rgba(246,241,233,.5)")}>€</span>
-      <button
-        onClick={() => onGuardar(itemId, variantId, cents, nombre)}
-        disabled={!sinGuardar}
-        style={{ ...btnAcc, padding: "8px 14px", fontSize: "13px", opacity: sinGuardar ? 1 : 0.35, cursor: sinGuardar ? "pointer" : "default" }}
-      >
-        Guardar
-      </button>
-      {cambiado && <button onClick={() => onGuardar(itemId, variantId, null, nombre)} style={{ ...btnGhost, padding: "8px 12px", fontSize: "12px" }}>Volver</button>}
+    <div className="adm-precio">
+      {cambiado && (
+        <span className="adm-precio-antes">
+          <span className="adm-antes">antes {aEuros(base)} €</span>
+          <button onClick={() => onGuardar(itemId, variantId, null, nombre)} title={`Volver al precio de la carta: ${aEuros(base)} €`} className="adm-btn adm-btn--suave">Volver</button>
+        </span>
+      )}
+      <span className="adm-unidad" data-unidad="€">
+        <input
+          value={txt}
+          onChange={(e) => setTxt(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && sinGuardar) onGuardar(itemId, variantId, cents, nombre); }}
+          inputMode="decimal"
+          aria-label={`Precio de ${nombre}${variantId !== "u" ? " " + variantId : ""}`}
+          aria-invalid={cents === null}
+          className={`adm-input ${sinGuardar ? "adm-input--sin-guardar" : ""}`}
+        />
+      </span>
+      <button onClick={() => onGuardar(itemId, variantId, cents, nombre)} disabled={!sinGuardar} className="adm-btn adm-btn--acc">Guardar</button>
     </div>
   );
 }
@@ -837,7 +894,7 @@ function DescuentoInput({ valor, onGuardar }) {
   const n = Math.min(90, Math.max(0, Math.floor(Number(txt) || 0)));
   const sinGuardar = n !== (valor || 0);
   return (
-    <span style={sx("display:inline-flex;align-items:center;gap:6px")}>
+    <span className={`adm-unidad adm-unidad--dto ${valor ? "adm-unidad--activa" : ""}`} data-unidad="% dto.">
       <input
         value={txt}
         onChange={(e) => setTxt(e.target.value)}
@@ -847,9 +904,8 @@ function DescuentoInput({ valor, onGuardar }) {
         placeholder="0"
         aria-label="Descuento en por ciento"
         title="Oferta: % de descuento en este local"
-        style={{ ...inputStyle, width: 54, padding: "8px 8px", textAlign: "right", borderColor: valor ? "rgb(var(--emb))" : "rgba(246,241,233,.18)" }}
+        className="adm-input"
       />
-      <span style={sx(`font-size:12.5px;color:${valor ? "rgb(var(--emb))" : "rgba(246,241,233,.4)"}`)}>% dto.</span>
     </span>
   );
 }
@@ -891,83 +947,84 @@ function ProductoModal({ datos, categorias, onCerrar, onGuardar }) {
   };
 
   const campo = (etiqueta, k, opciones = {}) => (
-    <div style={sx("margin-bottom:12px")}>
-      <span style={labelStyle}>{etiqueta}</span>
+    <label className="adm-campo">
+      <span>{etiqueta}</span>
       {opciones.area
-        ? <textarea value={f[k]} onChange={set(k)} rows={2} style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
-        : <input value={f[k]} onChange={set(k)} style={inputStyle} />}
-    </div>
+        ? <textarea value={f[k]} onChange={set(k)} rows={2} className="adm-input" />
+        : <input value={f[k]} onChange={set(k)} className="adm-input" />}
+    </label>
   );
 
   return (
-    <div onClick={onCerrar} style={sx("position:fixed;inset:0;z-index:60;background:rgba(6,4,3,.8);backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto")}>
-      <div onClick={(e) => e.stopPropagation()} style={{ ...card, width: "min(100%,560px)", marginTop: "4vh" }}>
-        <div style={sx("display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px")}>
-          <span style={sx("font-family:'Anton',sans-serif;font-size:20px;text-transform:uppercase")}>{nuevo ? "Nuevo producto" : "Editar producto"}</span>
-          <button onClick={onCerrar} style={btnGhost}>✕</button>
-        </div>
-
+    <Ventana titulo={nuevo ? "Nuevo producto" : "Editar producto"} onCerrar={onCerrar}>
+      <div className="adm-form">
         {nuevo && (
-          <div style={sx("margin-bottom:12px")}>
-            <span style={labelStyle}>Categoría</span>
-            <select value={f.categoria} onChange={set("categoria")} style={{ ...inputStyle, colorScheme: "dark" }}>
+          <label className="adm-campo">
+            <span>Categoría</span>
+            <select value={f.categoria} onChange={set("categoria")} className="adm-input">
               {categorias.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
-          </div>
+          </label>
         )}
 
         {campo("Nombre", "nombre")}
         {campo("Descripción", "descripcion", { area: true })}
         {campo("Etiqueta (opcional: Nuevo, Picante…)", "etiqueta")}
 
-        <details style={sx("margin-bottom:14px")}>
-          <summary style={sx("cursor:pointer;font-size:12.5px;color:rgba(246,241,233,.55);margin-bottom:10px")}>Versión en inglés (opcional)</summary>
-          {campo("Nombre en inglés", "nombre_en")}
-          {campo("Descripción en inglés", "descripcion_en", { area: true })}
-          <p style={sx("margin:0 0 4px;font-size:11.5px;line-height:1.5;color:rgba(246,241,233,.45)")}>Si lo dejas vacío, en la web en inglés se ve el texto en español.</p>
+        <details className="adm-desplegable">
+          <summary>Versión en inglés (opcional)</summary>
+          <div className="adm-form">
+            {campo("Nombre en inglés", "nombre_en")}
+            {campo("Descripción en inglés", "descripcion_en", { area: true })}
+            <p className="adm-nota">Si lo dejas vacío, en la web en inglés se ve el texto en español.</p>
+          </div>
         </details>
 
         {nuevo && (
-          <div style={sx("margin-bottom:14px")}>
-            <span style={labelStyle}>Precios</span>
+          <div className="adm-campo">
+            <span>Precios</span>
             {variantes.map((v, i) => (
-              <div key={i} style={sx("display:flex;gap:8px;margin-bottom:8px")}>
+              <div key={i} className="adm-nueva-variante">
                 <input
                   value={v.label}
                   onChange={(e) => setVariantes((prev) => prev.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
                   placeholder={variantes.length > 1 ? "Simple / Doble…" : "Sin nombre"}
-                  style={{ ...inputStyle, flex: 1 }}
+                  aria-label={`Nombre de la opción ${i + 1}`}
+                  className="adm-input"
                 />
-                <input
-                  value={v.precio}
-                  onChange={(e) => setVariantes((prev) => prev.map((x, j) => (j === i ? { ...x, precio: e.target.value } : x)))}
-                  placeholder="0,00"
-                  inputMode="decimal"
-                  style={{ ...inputStyle, width: 100, textAlign: "right" }}
-                />
+                <span className="adm-unidad" data-unidad="€">
+                  <input
+                    value={v.precio}
+                    onChange={(e) => setVariantes((prev) => prev.map((x, j) => (j === i ? { ...x, precio: e.target.value } : x)))}
+                    placeholder="0,00"
+                    inputMode="decimal"
+                    aria-label={`Precio de la opción ${i + 1}`}
+                    className="adm-input"
+                  />
+                </span>
                 {variantes.length > 1 && (
-                  <button onClick={() => setVariantes((prev) => prev.filter((_, j) => j !== i))} style={{ ...btnGhost, padding: "10px 12px" }}>✕</button>
+                  <button onClick={() => setVariantes((prev) => prev.filter((_, j) => j !== i))} aria-label="Quitar esta opción" className="adm-btn adm-btn--icono"><Icono n="cerrar" /></button>
                 )}
               </div>
             ))}
             {variantes.length < 4 && (
-              <button onClick={() => setVariantes((prev) => [...prev, { label: "", precio: "" }])} style={{ ...btnGhost, fontSize: "12px", padding: "8px 14px" }}>+ Otra opción</button>
+              <button onClick={() => setVariantes((prev) => [...prev, { label: "", precio: "" }])} className="adm-btn adm-btn--corto">+ Otra opción</button>
             )}
           </div>
         )}
 
         {delCodigo && (
-          <p style={sx("margin:0 0 14px;font-size:11.5px;line-height:1.5;color:rgba(246,241,233,.45)")}>
+          <p className="adm-nota">
             Este producto viene de la carta base: aquí se le cambian los textos. Los precios se editan en su tarjeta.
           </p>
         )}
 
-        <div style={sx("display:flex;gap:10px;justify-content:flex-end")}>
-          <button onClick={onCerrar} style={btnGhost}>Cancelar</button>
-          <button onClick={guardar} disabled={!f.nombre.trim()} style={{ ...btnAcc, opacity: f.nombre.trim() ? 1 : 0.4 }}>Guardar</button>
+        <div className="adm-acciones adm-acciones--pie">
+          <button onClick={onCerrar} className="adm-btn">Cancelar</button>
+          <button onClick={guardar} disabled={!f.nombre.trim()} className="adm-btn adm-btn--acc">Guardar</button>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }
 
@@ -1077,128 +1134,107 @@ function Banco() {
     return `${f(r.desde)} – ${f(r.hasta - DIA)}`;
   };
 
-  const titulo = (t) => <div style={sx("font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55);margin-bottom:10px")}>{t}</div>;
   const fila = (etiqueta, valor, opts = {}) => (
-    <div style={{ ...sx("display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:6px 0;font-size:13.5px"), borderTop: opts.linea ? "1px solid rgba(246,241,233,.14)" : "none", fontWeight: opts.fuerte ? 700 : 400, color: opts.fuerte ? "#f6f1e9" : "rgba(246,241,233,.78)" }}>
-      <span>
-        {etiqueta}
-        {opts.nota && <span style={sx("font-size:11.5px;font-weight:400;color:rgba(246,241,233,.42);margin-left:8px")}>{opts.nota}</span>}
-      </span>
-      <span style={{ ...sx("white-space:nowrap;font-variant-numeric:tabular-nums"), color: opts.color }}>{valor}</span>
+    <div key={opts.clave} className={`adm-suma-fila ${opts.clase || ""}`}>
+      <span>{etiqueta}{opts.nota && <small>{opts.nota}</small>}</span>
+      <span>{valor}</span>
     </div>
   );
 
-  const celda = sx("padding:10px 10px;white-space:nowrap;font-variant-numeric:tabular-nums");
-  const cabecera = sx("padding:8px 10px;font-weight:600");
-
   return (
-    <div style={sx("display:flex;flex-direction:column;gap:16px")}>
-      {error && <div role="alert" style={sx("padding:13px 16px;border-radius:12px;border:1px solid rgba(255,92,40,.5);background:rgba(255,92,40,.1);font-size:14px")}>{error}</div>}
+    <div className="adm-pila">
+      {error && <Aviso tipo="error">{error}</Aviso>}
 
       {!datos.ready && !error && (
-        <div style={sx("padding:16px 20px;border-radius:14px;border:1px dashed rgba(246,241,233,.25);font-size:14px;line-height:1.5;color:rgba(246,241,233,.7)")}>
-          Sin conexión con MONEI en este entorno (falta la clave). En producción esta pestaña enseña las liquidaciones reales.
-        </div>
+        <Aviso>Sin conexión con MONEI en este entorno (falta la clave). En producción esta pestaña enseña las liquidaciones reales.</Aviso>
       )}
 
       {todas.length > 0 && (
-        <div style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:8px")}>
-          {FILTROS_BANCO.map((f) => (
-            <button key={f.id} onClick={() => setFiltro(f.id)} style={sx(`font-size:13px;font-weight:600;padding:9px 16px;border-radius:100px;cursor:pointer;border:1px solid ${filtro === f.id ? "rgb(var(--acc))" : "rgba(246,241,233,.16)"};background:${filtro === f.id ? "rgb(var(--acc) / .14)" : "transparent"};color:${filtro === f.id ? "rgb(var(--acc))" : "rgba(246,241,233,.75)"}`)}>
-              {f.label}
-            </button>
-          ))}
+        <div className="adm-filtros">
+          <Selector etiqueta="Periodo" opciones={FILTROS_BANCO} valor={filtro} onCambio={setFiltro} />
           {filtro === "fechas" && (
-            <span style={sx("display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:4px")}>
-              <input type="date" value={fechas.desde} max={fechas.hasta} onChange={(e) => setFechas((v) => ({ ...v, desde: e.target.value }))} style={{ ...inputStyle, width: "auto", padding: "8px 11px", colorScheme: "dark" }} />
-              <span style={sx("font-size:13px;color:rgba(246,241,233,.5)")}>a</span>
-              <input type="date" value={fechas.hasta} min={fechas.desde} onChange={(e) => setFechas((v) => ({ ...v, hasta: e.target.value }))} style={{ ...inputStyle, width: "auto", padding: "8px 11px", colorScheme: "dark" }} />
+            <span className="adm-fechas">
+              <input type="date" aria-label="Desde" className="adm-input" value={fechas.desde} max={fechas.hasta} onChange={(e) => setFechas((v) => ({ ...v, desde: e.target.value }))} />
+              a
+              <input type="date" aria-label="Hasta" className="adm-input" value={fechas.hasta} min={fechas.desde} onChange={(e) => setFechas((v) => ({ ...v, hasta: e.target.value }))} />
             </span>
           )}
-          {rango && <span style={sx("font-size:12.5px;color:rgba(246,241,233,.5);margin-left:4px")}>{fmtRango(rango)}</span>}
+          {rango && <span className="adm-nota">{fmtRango(rango)}</span>}
         </div>
       )}
 
       {todas.length > 0 && (
-        <div style={sx("display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start")}>
+        <div className="adm-dos">
           {/* De lo cobrado al banco */}
-          <div style={{ ...card, flex: "1 1 340px" }}>
-            {titulo("De MONEI al banco")}
-            {cerradas.length === 0 && <p style={sx("margin:0 0 6px;font-size:12.5px;color:rgba(246,241,233,.5)")}>Ninguna liquidación transferida en este periodo.</p>}
+          <section className="adm-panel adm-suma">
+            <h2 className="adm-titulo">De MONEI al banco</h2>
+            {cerradas.length === 0 && <p className="adm-nota">Ninguna liquidación transferida en este periodo.</p>}
             {fila("Bruto liquidado", fmtEUR(bruto), { nota: `${cerradas.length} ${cerradas.length === 1 ? "liquidación" : "liquidaciones"}` })}
-            {fila("Comisiones descontadas", conSigno(comisiones), { color: "rgb(255,140,110)" })}
-            {fila("Reserva retenida", conSigno(retenido), { color: "rgb(255,140,110)" })}
-            {fila("Reserva liberada", conSigno(liberado), { color: "rgb(140,225,150)" })}
-            {fila("Transferido al banco", fmtEUR(transferido), { linea: true, fuerte: true, color: "rgb(var(--acc))" })}
-            {fila("Comisiones facturadas", conSigno(-facturado), { nota: "recibo domiciliado aparte", color: "rgb(255,140,110)" })}
-            {fila("Neto en cuenta", fmtEUR(transferido - facturado), { linea: true, fuerte: true })}
-          </div>
+            {fila("Comisiones descontadas", conSigno(comisiones), { clase: "adm-resta" })}
+            {fila("Reserva retenida", conSigno(retenido), { clase: "adm-resta" })}
+            {fila("Reserva liberada", conSigno(liberado), { clase: "adm-mas" })}
+            {fila("Transferido al banco", fmtEUR(transferido), { clase: "adm-resultado adm-resultado--acc" })}
+            {fila("Comisiones facturadas", conSigno(-facturado), { nota: "recibo domiciliado aparte", clase: "adm-resta" })}
+            {fila("Neto en cuenta", fmtEUR(transferido - facturado), { clase: "adm-resultado" })}
+          </section>
 
-          <div style={{ ...card, flex: "1 1 300px" }}>
-            {titulo("Pendiente de recibir")}
-            {fila("Reserva retenida ahora", fmtEUR(enReserva), { fuerte: true })}
-            {reservaPorMetodo.map((s) => fila(METODO_LIQ[s.payMethod] || s.payMethod, fmtEUR(s.reservedAmount), { nota: `se libera al cerrar la liquidación del ${fechaCorta(s.scheduledAt)}` }))}
+          <section className="adm-panel adm-suma">
+            <h2 className="adm-titulo">Pendiente de recibir</h2>
+            {fila("Reserva retenida ahora", fmtEUR(enReserva), { clase: "adm-fuerte" })}
+            {reservaPorMetodo.map((s) => fila(METODO_LIQ[s.payMethod] || s.payMethod, fmtEUR(s.reservedAmount), { clave: s.id, nota: `se libera al cerrar la liquidación del ${fechaCorta(s.scheduledAt)}` }))}
             {brutoAbierto > 0 && fila("Cobros aún sin liquidar", fmtEUR(brutoAbierto))}
 
-            <div style={sx("margin-top:16px")}>{titulo("Comprobación (total)")}</div>
+            <h2 className="adm-titulo adm-titulo--segundo">Comprobación (total)</h2>
             {web ? (
               <>
                 {fila("Cobrado en la web", fmtEUR(webNeto), { nota: `${web.cobros} cobros, sin ${fmtEUR(web.devuelto)} devueltos` })}
                 {fila("Volumen en MONEI", fmtEUR(brutoMonei))}
-                {fila(diferencia === 0 ? "Coinciden" : "Diferencia", diferencia === 0 ? "0,00 €" : conSigno(diferencia), { linea: true, fuerte: true, color: diferencia === 0 ? "rgb(140,225,150)" : "rgb(255,140,110)" })}
+                {fila(diferencia === 0 ? "Coinciden" : "Diferencia", diferencia === 0 ? "0,00 €" : conSigno(diferencia), { clase: `adm-resultado ${diferencia === 0 ? "adm-mas" : "adm-resta"}` })}
               </>
             ) : (
-              <p style={sx("margin:0;font-size:12.5px;color:rgba(246,241,233,.5)")}>Sin datos de pedidos para comparar.</p>
+              <p className="adm-nota">Sin datos de pedidos para comparar.</p>
             )}
-          </div>
+          </section>
         </div>
       )}
 
       {todas.length > 0 && (
-        <div style={{ ...card, padding: 0, overflow: "hidden" }}>
-          <div style={sx("display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px 10px")}>
-            <div style={sx("font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55)")}>Liquidaciones</div>
-            <button onClick={cargar} title="Actualizar" style={btnGhost}>Actualizar</button>
+        <section className="adm-panel adm-lista">
+          <div className="adm-titulo adm-titulo--boton">
+            <h2>Liquidaciones</h2>
+            <button onClick={cargar} title="Actualizar" className="adm-btn"><Icono n="actualizar" />Actualizar</button>
           </div>
-          <div style={sx("overflow-x:auto")}>
-            <table style={sx("width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px")}>
+          <div className="adm-tabla-caja" tabIndex={0} role="region" aria-label="Tabla de liquidaciones">
+            <table className="adm-tabla">
               <thead>
-                <tr style={sx("text-align:right;color:rgba(246,241,233,.5);font-size:11px;letter-spacing:.1em;text-transform:uppercase")}>
-                  <th style={{ ...cabecera, textAlign: "left", paddingLeft: 20 }}>Fecha</th>
-                  <th style={{ ...cabecera, textAlign: "left" }}>Periodo</th>
-                  <th style={cabecera}>Bruto</th>
-                  <th style={cabecera}>Comisiones</th>
-                  <th style={cabecera}>Retenido</th>
-                  <th style={cabecera}>Liberado</th>
-                  <th style={{ ...cabecera, paddingRight: 20 }}>Neto</th>
+                <tr>
+                  <th>Fecha</th><th>Periodo</th><th>Bruto</th><th>Comisiones</th><th>Retenido</th><th>Liberado</th><th>Neto</th>
                 </tr>
               </thead>
               <tbody>
-                {liq.length === 0 && (
-                  <tr><td colSpan={7} style={sx("padding:16px 20px;font-size:13px;color:rgba(246,241,233,.5)")}>No hay liquidaciones en este periodo.</td></tr>
-                )}
+                {liq.length === 0 && <tr><td colSpan={7} className="adm-vacio">No hay liquidaciones en este periodo.</td></tr>}
                 {liq.map((s) => {
                   const e = ESTADO_LIQ[s.status] || { label: s.status, color: "150 160 150" };
                   const abierta = s.status !== "COMPLETED";
                   return (
-                    <tr key={s.id} style={sx("border-top:1px solid rgba(246,241,233,.1);text-align:right")}>
-                      <td style={{ ...celda, textAlign: "left", paddingLeft: 20 }}>
+                    <tr key={s.id} className={abierta ? "adm-abierta" : ""}>
+                      <td>
                         {fechaCorta(s.scheduledAt)}
-                        <div style={sx("display:flex;align-items:center;gap:6px;margin-top:3px")}>
-                          <span style={{ ...sx("font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:100px"), color: `rgb(${e.color})`, border: `1px solid rgb(${e.color} / .5)` }}>{e.label}</span>
-                          <span style={sx("font-size:11px;color:rgba(246,241,233,.45)")}>{METODO_LIQ[s.payMethod] || s.payMethod}</span>
+                        <div className="adm-tabla-estado">
+                          <Etiqueta tono={e.color}>{e.label}</Etiqueta>
+                          <small>{METODO_LIQ[s.payMethod] || s.payMethod}</small>
                         </div>
                       </td>
-                      <td style={{ ...celda, textAlign: "left", color: "rgba(246,241,233,.6)", fontSize: "12.5px" }}>{fechaCorta(s.periodStartAt)} – {fechaCorta(s.periodEndAt)}</td>
-                      <td style={celda}>{fmtEUR(s.grossVolume || 0)}</td>
-                      <td style={{ ...celda, color: "rgb(255,140,110)" }}>{conSigno(s.acquirerFees)}</td>
-                      <td style={{ ...celda, color: "rgb(255,140,110)" }}>{abierta ? <span style={sx("color:rgba(246,241,233,.4)")}>al cerrar</span> : conSigno(s.reservedAmount)}</td>
-                      <td style={{ ...celda, color: "rgb(140,225,150)" }}>
-                        {abierta ? (s.reservedAmount ? <>{conSigno(s.reservedAmount)}<div style={sx("font-size:10.5px;color:rgba(246,241,233,.4)")}>al cerrar</div></> : "—") : conSigno(s.releasedAmount)}
+                      <td>{fechaCorta(s.periodStartAt)} – {fechaCorta(s.periodEndAt)}</td>
+                      <td>{fmtEUR(s.grossVolume || 0)}</td>
+                      <td className="adm-resta">{conSigno(s.acquirerFees)}</td>
+                      <td className="adm-resta">{abierta ? <small>al cerrar</small> : conSigno(s.reservedAmount)}</td>
+                      <td className="adm-mas">
+                        {abierta ? (s.reservedAmount ? <>{conSigno(s.reservedAmount)}<small>al cerrar</small></> : "—") : conSigno(s.releasedAmount)}
                       </td>
-                      <td style={{ ...celda, paddingRight: 20, fontFamily: "'Anton',sans-serif", fontSize: "17px", color: abierta ? "rgba(246,241,233,.55)" : "rgb(var(--acc))" }}>
+                      <td className="adm-tabla-neto">
                         {(s.netVolume || 0) < 0 ? conSigno(s.netVolume) : fmtEUR(s.netVolume || 0)}
-                        {abierta && <div style={sx("font-family:inherit;font-size:10.5px;letter-spacing:.04em;color:rgba(246,241,233,.4)")}>saldo provisional</div>}
+                        {abierta && <small>saldo provisional</small>}
                       </td>
                     </tr>
                   );
@@ -1206,25 +1242,17 @@ function Banco() {
               </tbody>
             </table>
           </div>
-          <p style={sx("margin:0;padding:12px 20px 16px;font-size:12px;line-height:1.55;color:rgba(246,241,233,.5)")}>
+          <p className="adm-nota adm-tabla-pie">
             Neto = bruto − comisiones − retenido + liberado. MONEI retiene el 10 % de cada liquidación y lo libera en la siguiente del mismo método de pago. En las liquidaciones pendientes el neto es el saldo que muestra MONEI hasta ese momento.
           </p>
-        </div>
+        </section>
       )}
 
       {facturas.length > 0 && (
-        <div style={card}>
-          {titulo(`Facturas de comisiones · ${fmtEUR(facturado)}`)}
-          {facturas.map((f) => (
-            <div key={f.number} style={sx("display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid rgba(246,241,233,.08);font-size:13.5px")}>
-              <span>
-                {f.number}
-                <span style={sx("font-size:11.5px;color:rgba(246,241,233,.45);margin-left:10px")}>{fechaCorta(f.createdAt)}</span>
-              </span>
-              <strong style={sx("white-space:nowrap;font-variant-numeric:tabular-nums")}>{fmtEUR(f.totalAmount || 0)}</strong>
-            </div>
-          ))}
-        </div>
+        <section className="adm-panel adm-suma">
+          <h2 className="adm-titulo">Facturas de comisiones · {fmtEUR(facturado)}</h2>
+          {facturas.map((f) => fila(f.number, fmtEUR(f.totalAmount || 0), { clave: f.number, nota: fechaCorta(f.createdAt) }))}
+        </section>
       )}
     </div>
   );
@@ -1259,10 +1287,9 @@ const fechaCuenta = (iso) =>
 function RolChip({ rol, local }) {
   const info = ROL_INFO[rol] || { label: rol || "Sin rol", tono: "200 192 182" };
   return (
-    <span style={{ ...sx("display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:100px;white-space:nowrap"), color: `rgb(${info.tono})`, border: `1px solid rgb(${info.tono} / .5)`, background: `rgb(${info.tono} / .08)` }}>
-      {info.label}
-      {rol === "empleado" && <span style={sx("font-weight:600;letter-spacing:.03em;opacity:.85")}>· {local ? LOCALES[local]?.name || local : "los dos locales"}</span>}
-    </span>
+    <Etiqueta tono={info.tono}>
+      {info.label}{rol === "empleado" && ` · ${local ? LOCALES[local]?.name || local : "los dos locales"}`}
+    </Etiqueta>
   );
 }
 
@@ -1270,35 +1297,34 @@ function RolChip({ rol, local }) {
 function RolYLocal({ rol, local, onChange, bloqueado }) {
   return (
     <>
-      <div>
-        <span style={labelStyle}>Rol</span>
-        <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px")}>
-          {Object.entries(ROL_INFO).map(([id, info]) => {
-            const activo = rol === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                disabled={bloqueado}
-                onClick={() => onChange({ rol: id, local: id === "empleado" ? local : "" })}
-                style={{ ...sx("text-align:left;padding:10px 12px;border-radius:12px;cursor:pointer;font-family:inherit;color:#f6f1e9"), opacity: bloqueado && !activo ? 0.4 : 1, cursor: bloqueado ? "not-allowed" : "pointer", border: `1px solid ${activo ? `rgb(${info.tono})` : "rgba(246,241,233,.16)"}`, background: activo ? `rgb(${info.tono} / .12)` : "transparent" }}
-              >
-                <div style={{ ...sx("font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase"), color: activo ? `rgb(${info.tono})` : "#f6f1e9" }}>{info.label}</div>
-                <div style={sx("font-size:11.5px;line-height:1.4;color:rgba(246,241,233,.55);margin-top:3px")}>{info.texto}</div>
-              </button>
-            );
-          })}
+      <div className="adm-campo">
+        <span>Rol</span>
+        <div className="adm-roles">
+          {Object.entries(ROL_INFO).map(([id, info]) => (
+            <button
+              key={id}
+              type="button"
+              disabled={bloqueado}
+              aria-pressed={rol === id}
+              onClick={() => onChange({ rol: id, local: id === "empleado" ? local : "" })}
+              className="adm-rol"
+              style={{ "--tono": info.tono }}
+            >
+              <strong>{info.label}</strong>
+              <small>{info.texto}</small>
+            </button>
+          ))}
         </div>
-        {bloqueado && <div style={sx("font-size:11.5px;color:rgba(246,241,233,.45);margin-top:6px")}>No puedes cambiarte el rol a ti mismo.</div>}
+        {bloqueado && <p className="adm-nota">No puedes cambiarte el rol a ti mismo.</p>}
       </div>
       {rol === "empleado" && (
-        <div>
-          <span style={labelStyle}>Local</span>
-          <select value={local} onChange={(e) => onChange({ rol, local: e.target.value })} style={{ ...inputStyle, appearance: "auto" }}>
+        <label className="adm-campo">
+          <span>Local</span>
+          <select value={local} onChange={(e) => onChange({ rol, local: e.target.value })} className="adm-input">
             <option value="">Los dos locales</option>
             {Object.values(LOCALES).filter((o) => o.pedidosWeb || o.id === local).map((o) => <option key={o.id} value={o.id}>Solo {o.name}</option>)}
           </select>
-        </div>
+        </label>
       )}
     </>
   );
@@ -1398,62 +1424,62 @@ function Equipo({ user }) {
   const puedeCrear = form.email && form.nombre.trim().length >= 2 && form.password.length >= 8 && !creando;
 
   return (
-    <div style={sx("display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start")}>
-      <div style={{ ...card, flex: "2 1 520px", minWidth: 0 }}>
-        <div style={sx("display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:14px")}>
-          <div style={sx("font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55)")}>Cuentas de acceso</div>
-          <div style={sx("font-size:12.5px;color:rgba(246,241,233,.55)")}>
-            {resumen.map((r, i) => <span key={i}>{i > 0 && " · "}<strong style={sx("color:#f6f1e9")}>{r.n}</strong> {r.t}</span>)}
-          </div>
+    <div className="adm-equipo">
+      <section className="adm-panel adm-lista">
+        <div className="adm-titulo adm-titulo--boton">
+          <h2>Cuentas de acceso</h2>
+          <span className="adm-nota">
+            {resumen.map((r, i) => <span key={i}>{i > 0 && " · "}<strong>{r.n}</strong> {r.t}</span>)}
+          </span>
         </div>
-        {error && <div role="alert" style={sx("margin:0 0 12px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,100,80,.45);background:rgba(255,100,80,.08);font-size:13px;color:rgb(255,150,125)")}>⚠️ {error}</div>}
-        {ok && <div style={sx("margin:0 0 12px;padding:10px 14px;border-radius:10px;border:1px solid rgb(120 220 130 / .4);background:rgb(120 220 130 / .07);font-size:13px;color:rgb(140,225,150)")}>✓ {ok}</div>}
+        {error && <Aviso tipo="error">{error}</Aviso>}
+        {ok && <Aviso tipo="ok">{ok}</Aviso>}
 
-        <div style={sx("display:flex;flex-direction:column;gap:10px")}>
-          {usuarios.map((u) => (
-            <FichaCuenta
-              key={u.id}
-              u={u}
-              esYo={u.id === user.id}
-              abierta={editando === u.id}
-              onAbrir={() => setEditando(editando === u.id ? null : u.id)}
-              onGuardar={(c) => guardar(u, c)}
-              onPass={() => cambiarPass(u)}
-              onBorrar={() => borrar(u)}
-              unicoAdmin={u.rol === "admin" && nAdmins <= 1}
-            />
-          ))}
-          {usuarios.length === 0 && !error && <p style={sx("margin:0;font-size:13px;color:rgba(246,241,233,.45)")}>Todavía no hay cuentas.</p>}
-        </div>
+        {usuarios.map((u) => (
+          <FichaCuenta
+            key={u.id}
+            u={u}
+            esYo={u.id === user.id}
+            abierta={editando === u.id}
+            onAbrir={() => setEditando(editando === u.id ? null : u.id)}
+            onGuardar={(c) => guardar(u, c)}
+            onPass={() => cambiarPass(u)}
+            onBorrar={() => borrar(u)}
+            unicoAdmin={u.rol === "admin" && nAdmins <= 1}
+          />
+        ))}
+        {usuarios.length === 0 && !error && <p className="adm-vacio">Todavía no hay cuentas.</p>}
 
         {sinCocina.length > 0 && (
-          <p style={sx("margin:14px 0 0;font-size:12px;line-height:1.5;color:rgba(246,241,233,.5)")}>
-            ℹ️ {sinCocina.map((l) => l.name).join(" y ")} no {sinCocina.length === 1 ? "tiene" : "tienen"} ninguna cuenta de cocina: hace falta una para su tablet.
-          </p>
+          <Aviso>
+            {sinCocina.map((l) => l.name).join(" y ")} no {sinCocina.length === 1 ? "tiene" : "tienen"} ninguna cuenta de cocina: hace falta una para su tablet.
+          </Aviso>
         )}
-      </div>
+      </section>
 
-      <div style={{ ...card, flex: "1 1 320px", minWidth: 0 }}>
-        <div style={sx("font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,233,.55);margin-bottom:16px")}>Nueva cuenta</div>
-        <div style={sx("display:flex;flex-direction:column;gap:12px")}>
-          <div><span style={labelStyle}>Nombre</span><input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder="Juan, Cocina Teatinos…" style={inputStyle} /></div>
-          <div><span style={labelStyle}>Email (será su usuario)</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off" style={inputStyle} /></div>
-          <div><span style={labelStyle}>Contraseña (mín. 8 caracteres)</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" style={inputStyle} /></div>
+      <section className="adm-panel">
+        <h2 className="adm-titulo">Nueva cuenta</h2>
+        <div className="adm-form">
+          <label className="adm-campo"><span>Nombre</span><input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder="Juan, Cocina Teatinos…" className="adm-input" /></label>
+          <label className="adm-campo"><span>Email (será su usuario)</span><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off" className="adm-input" /></label>
+          <label className="adm-campo"><span>Contraseña (mín. 8 caracteres)</span><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" className="adm-input" /></label>
           <RolYLocal rol={form.rol} local={form.local} onChange={(c) => setForm({ ...form, ...c })} />
-          <button onClick={crear} disabled={!puedeCrear} style={{ ...btnAcc, opacity: puedeCrear ? 1 : 0.45 }}>
-            {creando ? "CREANDO…" : form.rol === "admin" ? "CREAR ADMINISTRADOR" : "CREAR CUENTA"}
+          <button onClick={crear} disabled={!puedeCrear} className="adm-btn adm-btn--acc">
+            {creando ? "Creando…" : form.rol === "admin" ? "Crear administrador" : "Crear cuenta"}
           </button>
         </div>
 
-        <div style={sx("margin-top:18px;padding-top:14px;border-top:1px dashed rgba(246,241,233,.14);font-size:11.5px;line-height:1.6;color:rgba(246,241,233,.5)")}>
-          <div style={sx("font-weight:700;color:rgba(246,241,233,.7);margin-bottom:4px")}>Bueno saber</div>
-          · Entran en <b>/cocina</b> o <b>/admin</b> con su email y contraseña.<br />
-          · Para dueños y administración, usa <b>Gerencia</b>: lo ven todo sin poder romper nada.<br />
-          · Las contraseñas no se pueden ver ni recuperar: si alguien la olvida, ponle una nueva con 🔑.<br />
-          · Cuando alguien deje de trabajar con vosotros, elimina su cuenta ese mismo día.<br />
-          · Siempre tiene que quedar al menos un administrador.
+        <div className="adm-saber">
+          <h3>Bueno saber</h3>
+          <ul>
+            <li>Entran en <b>/cocina</b> o <b>/admin</b> con su email y contraseña.</li>
+            <li>Para dueños y administración, usa <b>Gerencia</b>: lo ven todo sin poder romper nada.</li>
+            <li>Las contraseñas no se pueden ver ni recuperar: si alguien la olvida, ponle una nueva con el botón <b>Contraseña</b>.</li>
+            <li>Cuando alguien deje de trabajar con vosotros, elimina su cuenta ese mismo día.</li>
+            <li>Siempre tiene que quedar al menos un administrador.</li>
+          </ul>
         </div>
-      </div>
+      </section>
 
       {cambiandoPass && (
         <ModalPass
@@ -1485,8 +1511,8 @@ function ModalPass({ u, propia, unicoAdmin, onCerrar, onGuardar }) {
   const valida = p1.length >= 8 && p1 === p1.trim() && p1 === p2;
 
   const campo = (valor, set, etiqueta, enfocar) => (
-    <div>
-      <span style={labelStyle}>{etiqueta}</span>
+    <label className="adm-campo">
+      <span>{etiqueta}</span>
       <input
         type={ver ? "text" : "password"}
         value={valor}
@@ -1497,9 +1523,9 @@ function ModalPass({ u, propia, unicoAdmin, onCerrar, onGuardar }) {
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        style={inputStyle}
+        className="adm-input"
       />
-    </div>
+    </label>
   );
 
   const enviar = async () => {
@@ -1509,40 +1535,33 @@ function ModalPass({ u, propia, unicoAdmin, onCerrar, onGuardar }) {
   };
 
   return (
-    <div onClick={onCerrar} style={sx("position:fixed;inset:0;z-index:60;background:rgba(6,4,3,.8);backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto")}>
-      <div onClick={(e) => e.stopPropagation()} style={{ ...card, width: "min(100%,440px)", marginTop: "8vh" }}>
-        <div style={sx("display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px")}>
-          <span style={sx("font-family:'Anton',sans-serif;font-size:20px;text-transform:uppercase")}>{propia ? "Tu contraseña" : "Contraseña nueva"}</span>
-          <button onClick={onCerrar} style={btnGhost}>✕</button>
-        </div>
-        <p style={sx("margin:0 0 16px;font-size:13px;color:rgba(246,241,233,.6)")}>{u.nombre} · {u.email}</p>
+    <Ventana titulo={propia ? "Tu contraseña" : "Contraseña nueva"} ancho={440} onCerrar={onCerrar}>
+      <p className="adm-nota adm-ventana-sub">{u.nombre} · {u.email}</p>
 
+      <form onSubmit={(e) => { e.preventDefault(); if (valida && !guardando) enviar(); }} className="adm-form">
         {propia && unicoAdmin && (
-          <div style={sx("margin-bottom:14px;padding:11px 14px;border-radius:11px;border:1px solid rgb(255 176 46 / .5);background:rgb(255 176 46 / .08);font-size:12.5px;line-height:1.5;color:rgb(255,205,130)")}>
+          <Aviso tipo="ojo">
             Eres el único administrador: si la olvidas, nadie puede ponerte otra desde el panel. Guárdala en un gestor de contraseñas antes de cerrar sesión.
-          </div>
+          </Aviso>
         )}
-
-        <form onSubmit={(e) => { e.preventDefault(); if (valida && !guardando) enviar(); }} style={sx("display:flex;flex-direction:column;gap:12px")}>
-          {/* El navegador asocia la contraseña a este usuario para ofrecer guardarla */}
-          <input type="text" name="username" value={u.email} readOnly autoComplete="username" hidden />
-          {campo(p1, setP1, "Nueva contraseña (mín. 8 caracteres)", true)}
-          {campo(p2, setP2, "Repítela")}
-          <label style={sx("display:flex;align-items:center;gap:8px;font-size:13px;color:rgba(246,241,233,.7);cursor:pointer")}>
-            <input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} />
-            Mostrar lo que escribo
-          </label>
-          {problema && <div role="alert" style={sx("font-size:13px;color:rgb(255,140,110)")}>⚠️ {problema}</div>}
-          {valida && <div style={sx("font-size:13px;color:rgb(140,225,150)")}>✓ Coinciden</div>}
-          <div style={sx("display:flex;gap:10px;justify-content:flex-end;margin-top:4px")}>
-            <button type="button" onClick={onCerrar} style={btnGhost}>Cancelar</button>
-            <button type="submit" disabled={!valida || guardando} style={{ ...btnAcc, opacity: valida && !guardando ? 1 : 0.4 }}>
-              {guardando ? "GUARDANDO…" : "CAMBIAR CONTRASEÑA"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {/* El navegador asocia la contraseña a este usuario para ofrecer guardarla */}
+        <input type="text" name="username" value={u.email} readOnly autoComplete="username" hidden />
+        {campo(p1, setP1, "Nueva contraseña (mín. 8 caracteres)", true)}
+        {campo(p2, setP2, "Repítela")}
+        <label className="adm-casilla">
+          <input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} />
+          Mostrar lo que escribo
+        </label>
+        {problema && <Aviso tipo="error">{problema}</Aviso>}
+        {valida && <Aviso tipo="ok">Coinciden</Aviso>}
+        <div className="adm-acciones adm-acciones--pie">
+          <button type="button" onClick={onCerrar} className="adm-btn">Cancelar</button>
+          <button type="submit" disabled={!valida || guardando} className="adm-btn adm-btn--acc">
+            {guardando ? "Guardando…" : "Cambiar contraseña"}
+          </button>
+        </div>
+      </form>
+    </Ventana>
   );
 }
 
@@ -1553,58 +1572,55 @@ function FichaCuenta({ u, esYo, abierta, onAbrir, onGuardar, onPass, onBorrar, u
   useEffect(() => { if (abierta) setF({ nombre: u.nombre, rol: u.rol, local: u.local || "" }); }, [abierta, u.nombre, u.rol, u.local]);
 
   const cambiado = f.nombre.trim() !== u.nombre || f.rol !== u.rol || (f.local || "") !== (u.local || "");
-  const herramienta = sx("font-size:12.5px;padding:8px 12px;border-radius:9px;border:1px solid rgba(246,241,233,.2);background:transparent;color:#f6f1e9;cursor:pointer;white-space:nowrap");
   const dato = (titulo, valor) => (
-    <div style={sx("min-width:0")}>
-      <div style={sx("font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:rgba(246,241,233,.4)")}>{titulo}</div>
-      <div style={sx("font-size:13px;color:rgba(246,241,233,.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}>{valor}</div>
-    </div>
+    <div><dt>{titulo}</dt><dd>{valor}</dd></div>
   );
 
   return (
-    <div style={{ ...sx("border-radius:14px;background:#0a0806;overflow:hidden"), border: `1px solid ${abierta ? "rgb(var(--acc) / .55)" : "rgba(246,241,233,.1)"}` }}>
-      <div style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:13px 15px")}>
-        <div style={{ ...sx("flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-family:'Anton',sans-serif;font-size:16px;color:#0a0806"), background: `rgb(${(ROL_INFO[u.rol] || {}).tono || "200 192 182"})` }}>
+    <article className={`adm-cuenta ${abierta ? "adm-cuenta--abierta" : ""}`}>
+      <div className="adm-cuenta-cab">
+        <div className="adm-avatar" style={{ "--tono": (ROL_INFO[u.rol] || {}).tono || "200 192 182" }} aria-hidden="true">
           {(u.nombre || u.email || "?").trim().charAt(0).toUpperCase()}
         </div>
-        <div style={sx("flex:1;min-width:170px")}>
-          <div style={sx("font-weight:700;font-size:14.5px")}>
-            {u.nombre} {esYo && <span style={sx("font-size:11px;font-weight:600;color:rgba(246,241,233,.45)")}>(tú)</span>}
-          </div>
-          <div style={sx("font-size:12.5px;color:rgba(246,241,233,.55)")}>{u.email}</div>
-        </div>
-        <RolChip rol={u.rol} local={u.local} />
-        <div style={sx("display:flex;gap:6px;margin-left:auto")}>
-          <button onClick={onAbrir} style={{ ...herramienta, borderColor: abierta ? "rgb(var(--acc) / .6)" : "rgba(246,241,233,.2)" }}>{abierta ? "Cerrar" : "✎ Editar"}</button>
-          <button onClick={onPass} title="Poner una contraseña nueva" style={herramienta}>🔑</button>
-          {!esYo && <button onClick={onBorrar} disabled={unicoAdmin} title={unicoAdmin ? "Es el único administrador" : "Eliminar cuenta"} style={{ ...herramienta, borderColor: "rgba(255,100,80,.4)", color: "rgb(255,125,100)", opacity: unicoAdmin ? 0.35 : 1, cursor: unicoAdmin ? "not-allowed" : "pointer" }}>🗑</button>}
+        <div className="adm-cuenta-quien">
+          <h3>{u.nombre} {esYo && <small>(tú)</small>}</h3>
+          <p>{u.email}</p>
         </div>
       </div>
 
-      <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 16px;padding:0 15px 13px 67px")}>
-        {dato("Acceso", ROL_INFO[u.rol]?.acceso || "—")}
-        {dato("Último acceso", cuando(u.ultimoAcceso))}
-        {dato("Cuenta creada", fechaCuenta(u.creada))}
+      <div className="adm-acciones adm-cuenta-acciones">
+        <button onClick={onAbrir} aria-expanded={abierta} className="adm-btn">{abierta ? "Cerrar" : <><Icono n="editar" />Editar</>}</button>
+        <button onClick={onPass} title="Poner una contraseña nueva" className="adm-btn"><Icono n="llave" />Contraseña</button>
+        {!esYo && <button onClick={onBorrar} disabled={unicoAdmin} title={unicoAdmin ? "Es el único administrador" : "Eliminar cuenta"} className="adm-btn adm-btn--mal"><Icono n="papelera" />Eliminar</button>}
+      </div>
+
+      <div className="adm-cuenta-pie">
+        <RolChip rol={u.rol} local={u.local} />
+        <dl className="adm-cuenta-datos">
+          {dato("Acceso", ROL_INFO[u.rol]?.acceso || "—")}
+          {dato("Último acceso", cuando(u.ultimoAcceso))}
+          {dato("Cuenta creada", fechaCuenta(u.creada))}
+        </dl>
       </div>
 
       {abierta && (
-        <div style={sx("display:flex;flex-direction:column;gap:12px;padding:14px 15px 15px;border-top:1px dashed rgba(246,241,233,.14);background:rgba(246,241,233,.02)")}>
-          <div><span style={labelStyle}>Nombre</span><input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} style={inputStyle} /></div>
+        <div className="adm-form adm-cuenta-form">
+          <label className="adm-campo"><span>Nombre</span><input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} className="adm-input" /></label>
           <RolYLocal rol={f.rol} local={f.local} onChange={(c) => setF({ ...f, ...c })} bloqueado={esYo} />
-          <div style={sx("display:flex;gap:8px;justify-content:flex-end")}>
-            <button onClick={onAbrir} style={btnGhost}>Cancelar</button>
+          <div className="adm-acciones adm-acciones--pie">
+            <button onClick={onAbrir} className="adm-btn">Cancelar</button>
             <button
               onClick={async () => { setGuardando(true); await onGuardar({ nombre: f.nombre.trim(), rol: f.rol, local: f.local }); setGuardando(false); }}
               disabled={!cambiado || guardando || f.nombre.trim().length < 2}
-              style={{ ...btnAcc, opacity: cambiado && !guardando && f.nombre.trim().length >= 2 ? 1 : 0.4 }}
+              className="adm-btn adm-btn--acc"
             >
-              {guardando ? "GUARDANDO…" : "GUARDAR CAMBIOS"}
+              {guardando ? "Guardando…" : "Guardar cambios"}
             </button>
           </div>
-          <div style={sx("font-size:11.5px;color:rgba(246,241,233,.45)")}>El email no se puede cambiar: si cambia, crea una cuenta nueva y elimina esta.</div>
+          <p className="adm-nota">El email no se puede cambiar: si cambia, crea una cuenta nueva y elimina esta.</p>
         </div>
       )}
-    </div>
+    </article>
   );
 }
 
@@ -1641,16 +1657,16 @@ function Ajustes({ soloLectura = false }) {
   if (ajustes === null) return <Cargando />;
 
   return (
-    <div style={sx("display:flex;flex-direction:column;gap:14px")}>
-      {error && <div role="alert" style={sx("padding:13px 16px;border-radius:12px;border:1px solid rgba(255,92,40,.5);background:rgba(255,92,40,.1);font-size:14px")}>⚠️ {error}</div>}
-      <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px")}>
+    <div className="adm-pila">
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <div className="adm-dos adm-dos--fijo">
         {LOCALES_WEB.map((o) => (
           <AjusteLocal key={o.id} loc={o} ajuste={ajustes[o.id] || { pausado: false, motivo: "" }} guardando={guardando === o.id} onSave={guardar} soloLectura={soloLectura} />
         ))}
       </div>
-      <p style={sx("margin:0;font-size:12.5px;line-height:1.6;color:rgba(246,241,233,.5)")}>
+      <p className="adm-nota">
         Al pausar un local, la web deja de aceptar pedidos online al instante —tampoco programados— y el cliente ve el motivo y el teléfono.
-        La cocina también puede cerrar y reabrir su propio local desde <a href="/cocina" style={sx("color:rgb(var(--acc))")}>su panel</a>, sin pasar por aquí.
+        La cocina también puede cerrar y reabrir su propio local desde <a href="/cocina">su panel</a>, sin pasar por aquí.
         Los horarios normales se editan en <code>src/locales.js</code>.
       </p>
     </div>
@@ -1663,45 +1679,48 @@ function AjusteLocal({ loc, ajuste, guardando, onSave, soloLectura = false }) {
   const cambio = pausado !== ajuste.pausado || motivo !== (ajuste.motivo || "");
 
   return (
-    <div style={{ ...card, borderColor: ajuste.pausado ? "rgba(255,100,80,.5)" : "rgba(246,241,233,.12)" }}>
-      <div style={sx("display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px")}>
-        <span style={{ ...sx("font-family:'Anton',sans-serif;font-size:20px;text-transform:uppercase"), color: `rgb(${loc.rgb})` }}>{loc.name}</span>
-        <span style={sx(`font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 12px;border-radius:100px;border:1px solid ${ajuste.pausado ? "rgb(255 100 80 / .6)" : "rgb(120 220 130 / .5)"};color:${ajuste.pausado ? "rgb(255,120,90)" : "rgb(120,220,130)"}`)}>
-          {ajuste.pausado ? "⏸ Pausado" : "● Aceptando pedidos"}
-        </span>
+    <section className={`adm-panel adm-ajuste ${ajuste.pausado ? "adm-ajuste--pausado" : ""}`}>
+      <div className="adm-ajuste-cab">
+        <h2><NombreLocal id={loc.id} /></h2>
+        <Etiqueta tono={ajuste.pausado ? "255 130 105" : "120 220 130"}>{ajuste.pausado ? "Pausado" : "Aceptando pedidos"}</Etiqueta>
       </div>
 
-      {ajuste.pausado && ajuste.desde && (
-        <p style={sx("margin:-6px 0 12px;font-size:12.5px;color:rgba(246,241,233,.55)")}>Cerrado desde las {horaDe(ajuste.desde)}.</p>
-      )}
+      {ajuste.pausado && ajuste.desde && <p className="adm-nota">Cerrado desde las {horaDe(ajuste.desde)}.</p>}
 
       {soloLectura ? (
-        <p style={sx("margin:0;font-size:13px;line-height:1.5;color:rgba(246,241,233,.6)")}>
+        <p className="adm-nota">
           {ajuste.pausado ? (ajuste.motivo ? `Motivo que ve el cliente: «${ajuste.motivo}»` : "Pausado sin motivo.") : "La web acepta pedidos online de este local."}
         </p>
       ) : (
-      <>
-      <label style={sx("display:flex;align-items:center;gap:10px;font-size:14.5px;cursor:pointer;margin-bottom:12px")}>
-        <input type="checkbox" checked={pausado} onChange={(e) => setPausado(e.target.checked)} style={sx("width:18px;height:18px;accent-color:rgb(255,100,80)")} />
-        Pausar pedidos online en este local
-      </label>
+        <div className="adm-form">
+          <label className="adm-interruptor">
+            Pausar pedidos online en este local
+            <input type="checkbox" checked={pausado} onChange={(e) => setPausado(e.target.checked)} />
+          </label>
 
-      {pausado && (
-        <div style={sx("margin-bottom:12px")}>
-          <span style={labelStyle}>Motivo (lo ve el cliente)</span>
-          <input value={motivo} onChange={(e) => setMotivo(e.target.value.slice(0, 140))} placeholder="p. ej. cocina saturada, volvemos en un rato" style={inputStyle} />
+          {pausado && (
+            <label className="adm-campo">
+              <span>Motivo (lo ve el cliente)</span>
+              <input value={motivo} onChange={(e) => setMotivo(e.target.value.slice(0, 140))} placeholder="p. ej. cocina saturada, volvemos en un rato" className="adm-input" />
+            </label>
+          )}
+
+          <button onClick={() => onSave(loc.id, pausado, motivo)} disabled={!cambio || guardando} className="adm-btn adm-btn--acc adm-btn--corto">
+            {guardando ? "Guardando…" : "Guardar"}
+          </button>
         </div>
       )}
-
-      <button onClick={() => onSave(loc.id, pausado, motivo)} disabled={!cambio || guardando} style={{ ...btnAcc, opacity: !cambio || guardando ? 0.45 : 1 }}>
-        {guardando ? "GUARDANDO…" : "GUARDAR"}
-      </button>
-      </>
-      )}
-    </div>
+    </section>
   );
 }
 
+// Siluetas mientras llegan los datos.
 function Cargando() {
-  return <p style={sx("margin:30px 0;font-size:13.5px;color:rgba(246,241,233,.5)")}>Cargando…</p>;
+  return (
+    <div className="adm-pila" role="status">
+      <span className="sr-only">Cargando…</span>
+      <div className="adm-silueta" style={{ height: 104 }} />
+      <div className="adm-silueta" style={{ height: 260 }} />
+    </div>
+  );
 }
